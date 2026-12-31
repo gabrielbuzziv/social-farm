@@ -36,7 +36,7 @@ interface EditWarmupRuleProps {
 }
 
 export const EditWarmupRule = ({ rule }: EditWarmupRuleProps): ReactNode => (
-  <FormDialog title="Quando a conta está aquecida" trigger={<Button variant="outline"><SlidersHorizontalIcon data-icon="inline-start" />Regra</Button>}>
+  <FormDialog title="Quando a conta está aquecida" trigger={<Button variant="outline"><SlidersHorizontalIcon data-icon="inline-start" />Regra de aquecimento</Button>}>
     {(close) => <RuleForm rule={rule} onSaved={close} />}
   </FormDialog>
 )

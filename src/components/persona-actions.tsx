@@ -51,7 +51,7 @@ export const PersonaActions = ({ persona }: PersonaActionsProps): ReactNode => {
         message="As fotos, as contas ligadas, os aquecimentos e todo o histórico de números saem do painel. Nada muda nas redes sociais."
         confirmLabel="Excluir persona"
         action={() => deletePersonaAction(persona.id)}
-        onDone={() => void navigate('/')}
+        onDone={() => void navigate('/contas')}
       />
     </div>
   )

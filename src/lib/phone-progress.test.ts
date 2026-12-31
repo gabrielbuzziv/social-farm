@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PhoneJob, PhoneProgress } from '@/lib/iphone'
-import { phoneMoment, recentActivity } from '@/lib/phone-progress'
+import { approvalSecondsLeft, phoneMoment, recentActivity } from '@/lib/phone-progress'
 
 const START = 1_800_000_000_000
 const progress = (values: Partial<PhoneProgress>): PhoneProgress => ({
@@ -43,6 +43,12 @@ describe('andamento da sessão no iPhone', () => {
     expect(phoneMoment(retry, START + 4000)).toMatchObject({ activity: 'Preparando a sessão', elapsedSeconds: 30 })
     retry.progress!.issue = { at: START + 5000, kind: 'read_failed', message: 'A tela não respondeu.' }
     expect(phoneMoment(retry, START + 6000).activity).toBe('A tela não respondeu.')
+  })
+
+  it('conta o tempo para responder a partir do pedido, sem ficar negativo', () => {
+    const waiting = progress({ events: [{ at: START - 9000, message: 'Assistindo a @lia' }, { at: START, message: 'Aguardando a aprovação de um comentário' }] })
+    expect([0, 500, 44_100, 45_000, 90_000].map((after) => approvalSecondsLeft(waiting, START + after))).toEqual([45, 45, 1, 0, 0])
+    expect(approvalSecondsLeft(progress({}), START)).toBe(0)
   })
 
   it('junta linhas repetidas seguidas e mostra a mais recente primeiro', () => {

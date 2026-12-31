@@ -1,8 +1,14 @@
-import { ArrowUpRightIcon, CheckIcon, FlameIcon, LayoutGridIcon, MenuIcon, PlusIcon, SmartphoneIcon } from 'lucide-react'
+import {
+  ArrowUpRightIcon, CalendarDaysIcon, ChartNoAxesColumnIcon, CheckIcon, ListChecksIcon, type LucideIcon, MenuIcon, PlusIcon,
+  SmartphoneIcon, UsersRoundIcon,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
+import { LiveDot } from '@/components/live-dot'
 import { NewPersona } from '@/components/new-persona'
+import { usePhoneQueue } from '@/components/phone-queue'
 import { Portrait } from '@/components/portrait'
+import { SoonTag } from '@/components/soon'
 import { useSync } from '@/components/sync-provider'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,19 +30,18 @@ interface PersonaItemProps {
 }
 
 const PersonaItem = ({ persona }: PersonaItemProps): ReactNode => {
-  const { id, name, portrait, paused, accountIds, warmup } = persona
+  const { id, name, portrait, paused, hasMetrics, accountIds, warmup } = persona
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const period = params.get('dias')
   const { setOpenMobile } = useSidebar()
   const { syncing } = useSync()
 
-  const active = pathname === `/personas/${id}` || accountIds.some((accountId) => pathname === `/aquecimento/${accountId}`)
-  // Trocar de persona mantém o assunto da tela: quem está vendo aquecimento continua em aquecimento.
-  const [account] = accountIds
-  const href = pathname.startsWith('/aquecimento') && account !== undefined
-    ? `/aquecimento/${account}`
-    : `/personas/${id}${period ? `?dias=${period}` : ''}`
+  const home = `/personas/${id}`
+  const active = pathname === home || pathname === `${home}/desempenho`
+  // Trocar de persona mantém o assunto da tela: quem compara desempenho continua em desempenho, no mesmo período.
+  const comparing = hasMetrics && /^\/personas\/\d+\/desempenho$/.test(pathname)
+  const href = comparing ? `${home}/desempenho${period ? `?dias=${period}` : ''}` : home
   const summary = accountIds.some((accountId) => syncing.has(accountId)) ? 'Lendo o TikTok…' : summarize(persona)
 
   return (
@@ -65,9 +70,50 @@ const PersonaItem = ({ persona }: PersonaItemProps): ReactNode => {
   )
 }
 
-const describePending = (count: number): string | null => {
-  if (count === 0) return null
-  return count === 1 ? 'falta 1' : `faltam ${count}`
+interface PageItem {
+  href: string
+  label: string
+  Icon: LucideIcon
+  /** O que o selo ao lado diz, também para quem vê a barra recolhida. */
+  status?: string
+  badge?: ReactNode
+}
+
+interface PageLinkProps {
+  page: PageItem
+}
+
+const PageLink = ({ page: { href, label, Icon, status, badge } }: PageLinkProps): ReactNode => {
+  const { pathname } = useLocation()
+  const { setOpenMobile } = useSidebar()
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={pathname === href}
+        tooltip={status ? `${label}: ${status}` : label}
+        render={<Link to={href} aria-current={pathname === href ? 'page' : undefined} onClick={() => setOpenMobile(false)} />}
+      >
+        <Icon aria-hidden />
+        <span className="flex flex-1 items-center justify-between gap-1">{label}{badge}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+}
+
+const PendingTag = ({ children }: { children: ReactNode }): ReactNode => (
+  <span className="flex items-center gap-1.5 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-warm tabular-nums">{children}</span>
+)
+
+/** Com a fila rodando, o andamento dela. Parada, quantas contas ainda falta aquecer. */
+const useTodayStatus = (pendingToday: number): Pick<PageItem, 'status' | 'badge'> => {
+  const { batch, active, completed } = usePhoneQueue()
+  if (batch && active) {
+    const progress = `${completed} de ${batch.jobs.length}`
+    return { status: `aquecendo, ${progress}`, badge: <PendingTag><LiveDot active={!batch.stopping} /><span className="sr-only">Aquecendo, </span>{progress}</PendingTag> }
+  }
+  if (pendingToday === 0) return {}
+  const pending = pendingToday === 1 ? 'falta 1' : `faltam ${pendingToday}`
+  return { status: `${pending} hoje`, badge: <PendingTag>{pending}</PendingTag> }
 }
 
 const Brand = (): ReactNode => (
@@ -106,12 +152,13 @@ interface AppSidebarProps {
 }
 
 export const AppSidebar = ({ navigation: { personas, pendingToday } }: AppSidebarProps): ReactNode => {
-  const { pathname } = useLocation()
   const { open, openMobile, setOpenMobile, toggleSidebar } = useSidebar()
-  const pages = [
-    { href: '/', label: 'Visão geral', Icon: LayoutGridIcon, badge: null },
-    { href: '/aquecimento', label: 'Aquecimento', Icon: FlameIcon, badge: describePending(pendingToday) },
-    { href: '/aparelhos', label: 'Aparelhos', Icon: SmartphoneIcon, badge: null },
+  const pages: PageItem[] = [
+    { href: '/', label: 'Hoje', Icon: ListChecksIcon, ...useTodayStatus(pendingToday) },
+    { href: '/contas', label: 'Contas', Icon: UsersRoundIcon },
+    { href: '/agenda', label: 'Agenda', Icon: CalendarDaysIcon, status: 'em breve', badge: <SoonTag /> },
+    { href: '/desempenho', label: 'Desempenho', Icon: ChartNoAxesColumnIcon },
+    { href: '/aparelhos', label: 'Aparelhos', Icon: SmartphoneIcon },
   ]
   return (
     <>
@@ -130,21 +177,7 @@ export const AppSidebar = ({ navigation: { personas, pendingToday } }: AppSideba
           <SidebarGroup className="p-0">
             <SidebarGroupContent>
               <SidebarMenu className="gap-1">
-                {pages.map(({ href, label, Icon, badge }) => (
-                  <SidebarMenuItem key={href}>
-                    <SidebarMenuButton
-                      isActive={pathname === href}
-                      tooltip={badge ? `${label}: ${badge} hoje` : label}
-                      render={<Link to={href} aria-current={pathname === href ? 'page' : undefined} onClick={() => setOpenMobile(false)} />}
-                    >
-                      <Icon aria-hidden />
-                      <span className="flex flex-1 items-center justify-between gap-1">
-                        {label}
-                        {badge && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-warm tabular-nums">{badge}<span className="sr-only"> hoje</span></span>}
-                      </span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {pages.map((page) => <PageLink key={page.href} page={page} />)}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

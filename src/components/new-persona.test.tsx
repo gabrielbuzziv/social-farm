@@ -7,6 +7,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppSidebar } from '@/components/app-sidebar'
+import { PhoneQueueProvider } from '@/components/phone-queue'
 import { SyncProvider } from '@/components/sync-provider'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -91,18 +92,20 @@ describe('Nova persona', () => {
     const { address } = renderAt(
       <TooltipProvider>
         <SyncProvider staleAccountIds={[]}>
-          <SidebarProvider>
-            <AppSidebar navigation={{ personas: [], pendingToday: 0 }} />
-          </SidebarProvider>
+          <PhoneQueueProvider>
+            <SidebarProvider>
+              <AppSidebar navigation={{ personas: [], pendingToday: 0 }} />
+            </SidebarProvider>
+          </PhoneQueueProvider>
         </SyncProvider>
       </TooltipProvider>,
-      '/aquecimento',
+      '/contas',
     )
     await user.click(screen.getByRole('button', { name: 'Menu' }))
     await user.click(screen.getByRole('button', { name: 'Nova persona' }))
     await user.click(submit())
     expect(await screen.findByText('Escreva o nome da persona.')).toBeVisible()
-    expect(address()).toBe('/aquecimento')
+    expect(address()).toBe('/contas')
     await user.type(screen.getByLabelText('Nome'), 'Lia')
     await user.click(submit())
     await waitFor(() => expect(address()).toMatch(/^\/personas\/\d+$/))

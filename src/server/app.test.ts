@@ -35,14 +35,25 @@ describe('servidor do painel', () => {
     expect(await (await get('/api/telas/painel')).json()).toMatchObject({
       navigation: { pendingToday: 1, personas: [{ id: personaId }] }, staleAccountIds: [accountId],
     })
-    expect(await (await get('/api/telas/inicio')).json()).toMatchObject({ personas: [{ overview: { persona: { name: 'Bia' } }, warmup: 'not_started' }] })
-    expect(await (await get(`/api/telas/personas/${personaId}`)).json()).toMatchObject({ overview: { accounts: [{ handle: 'bia' }] }, warmups: [{ account: { id: accountId } }] })
-    expect(await (await get('/api/telas/aquecimento')).json()).toMatchObject({ pendingToday: 1, phoneAccounts: [{ id: accountId, reason: '' }] })
-    expect(await (await get(`/api/telas/aquecimento/${accountId}`)).json()).toMatchObject({ warmup: { account: { id: accountId } }, personaWarmups: [{}] })
+    expect(await (await get('/api/telas/hoje')).json()).toMatchObject({
+      hasPersonas: true, warmups: [{ account: { id: accountId } }], sessionAccounts: [{ id: accountId, persona: 'Bia', pending: true, reason: '' }],
+    })
+    expect(await (await get('/api/telas/contas')).json()).toMatchObject({ personas: [{ persona: { name: 'Bia' }, warmups: [{ account: { handle: 'bia' } }] }] })
+    expect(await (await get('/api/telas/desempenho?dias=7')).json()).toMatchObject({ overviews: [{ persona: { name: 'Bia' }, periodVideos: [] }] })
+    expect(await (await get(`/api/telas/personas/${personaId}`)).json()).toMatchObject({ persona: { name: 'Bia' }, photos: [], warmups: [{ account: { id: accountId } }] })
+    expect(await (await get(`/api/telas/personas/${personaId}/desempenho`)).json()).toMatchObject({ overview: { accounts: [{ handle: 'bia' }] } })
   })
 
-  it('responde 404 para persona, conta, ação ou imagem que não existe', async () => {
-    const paths = ['/api/telas/personas/99', '/api/telas/personas/abc', '/api/telas/aquecimento/99', '/media/..%2Fugc.db', '/media/ugc.db']
+  it('entrega a semana pedida na agenda', async () => {
+    const agenda = await (await get('/api/telas/agenda?semana=2026-12-31')).json()
+    expect(agenda.rows).toMatchObject([{ account: { id: accountId } }])
+    expect(agenda.rows[0].days.map(({ day }: { day: string }) => day)).toEqual([
+      '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02',
+    ])
+  })
+
+  it('responde 404 para persona, ação ou imagem que não existe', async () => {
+    const paths = ['/api/telas/personas/99', '/api/telas/personas/abc', '/api/telas/personas/99/desempenho', '/media/..%2Fugc.db', '/media/ugc.db']
     expect(await Promise.all(paths.map(async (address) => (await get(address)).status))).toEqual([404, 404, 404, 404, 404])
     expect((await act('toString', [])).status).toBe(404)
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -63,6 +74,6 @@ describe('servidor do painel', () => {
   })
 
   it('recusa um domínio de fora apontado para este Mac', async () => {
-    expect((await app.request('http://site-malicioso.com:4477/api/telas/inicio')).status).toBe(403)
+    expect((await app.request('http://site-malicioso.com:4477/api/telas/hoje')).status).toBe(403)
   })
 })

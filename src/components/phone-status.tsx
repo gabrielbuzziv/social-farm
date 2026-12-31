@@ -1,5 +1,5 @@
-import { RotateCwIcon, SquareIcon } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { ChevronDownIcon, RotateCwIcon, SquareIcon } from 'lucide-react'
+import { type ReactNode, useId, useState } from 'react'
 import { PhoneHistory } from '@/components/phone-history'
 import { PhoneLive, PhoneProfile } from '@/components/phone-live'
 import { usePhoneQueue } from '@/components/phone-queue'
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldError } from '@/components/ui/field'
 import { formatDuration, formatMinutes, formatPostDate, formatTime } from '@/lib/format'
-import { phoneRetryDelays, type PhoneJob } from '@/lib/iphone'
+import { needsAttention, phoneRetryDelays, type PhoneJob } from '@/lib/iphone'
 import { cn } from '@/lib/utils'
 import type { WarmupOverview } from '@/server/warmup-overview'
 
@@ -36,15 +36,17 @@ const Job = ({ job, warmup }: JobProps): ReactNode => {
   const retrying = status === 'retrying'
   return (
     <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <PhoneProfile job={job} warmup={warmup} />
-        <Badge role={retrying ? 'status' : undefined} variant={status === 'failed' ? 'destructive' : 'secondary'} className="tabular-nums">
-          {retrying && retryAt
-            ? `Tentativa ${attempt + 1} de ${job.maxAttempts ?? phoneRetryDelays.length + 1} às ${new Date(retryAt).toLocaleTimeString('pt-BR')}`
-            : jobLabels[status]}
-          {status === 'queued' && ` · ${formatMinutes(minutes)}`}
-          {!retrying && attempt > 1 && ` · ${attempt} tentativas`}
-        </Badge>
+        <div className="@max-md/main:w-full @max-md/main:pl-12">
+          <Badge role={retrying ? 'status' : undefined} variant={status === 'failed' ? 'destructive' : 'secondary'} className="tabular-nums">
+            {retrying && retryAt
+              ? `Tentativa ${attempt + 1} de ${job.maxAttempts ?? phoneRetryDelays.length + 1} às ${new Date(retryAt).toLocaleTimeString('pt-BR')}`
+              : jobLabels[status]}
+            {status === 'queued' && ` · ${formatMinutes(minutes)}`}
+            {!retrying && attempt > 1 && ` · ${attempt} tentativas`}
+          </Badge>
+        </div>
       </div>
       {(detail || progress || history) && (
         <div className="flex flex-col gap-1.5 pl-12 text-muted-foreground">
@@ -69,8 +71,12 @@ interface PhoneStatusProps {
 /** Andamento da fila ou o resultado da última vez que ela rodou. */
 export const PhoneStatus = ({ warmups }: PhoneStatusProps): ReactNode => {
   const { batch, active, completed, busy, error, offline, send } = usePhoneQueue()
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
   const problem = offline ? `O painel não responde. ${active ? 'A fila continua rodando neste Mac.' : 'Confira se ele está aberto no terminal.'}` : error
   if (!batch) return problem && <FieldError>{problem}</FieldError>
+  // Quando deu tudo certo, basta uma linha. O resto fica a um clique.
+  const expanded = needsAttention(batch) || open
   const running = active ? batch.jobs.find(({ status }) => status === 'running') : undefined
   const others = batch.jobs.filter((job) => job !== running)
   const warmupOf = ({ accountId }: PhoneJob): WarmupOverview | undefined => warmups.find(({ account }) => account.id === accountId)
@@ -79,7 +85,7 @@ export const PhoneStatus = ({ warmups }: PhoneStatusProps): ReactNode => {
       <CardHeader className="flex flex-wrap justify-between gap-3">
         <CardTitle>
           <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {active ? 'Fila de sessões' : 'Última execução'}
+            {active ? 'Aquecendo agora' : 'Última fila'}
             <span className="font-sans text-sm font-semibold tracking-normal text-muted-foreground tabular-nums">
               {completed} de {batch.jobs.length} {batch.jobs.length === 1 ? 'concluída' : 'concluídas'}
             </span>
@@ -98,20 +104,28 @@ export const PhoneStatus = ({ warmups }: PhoneStatusProps): ReactNode => {
                   <RotateCwIcon data-icon="inline-start" />Retomar
                 </Button>
               )}
+              {!needsAttention(batch) && (
+                <Button variant="ghost" aria-expanded={open} aria-controls={open ? detailsId : undefined} onClick={() => setOpen(!open)}>
+                  {open ? 'Ocultar' : 'Ver detalhes'}
+                  <ChevronDownIcon data-icon="inline-end" className={cn('transition-[rotate] duration-150', open && 'rotate-180')} />
+                </Button>
+              )}
             </>
           )}
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col gap-5">
-        {problem && <FieldError>{problem}</FieldError>}
-        {/* A chave recomeça a imagem e o relógio quando a fila passa para a próxima conta. */}
-        {running && <PhoneLive key={running.id} batch={batch} job={running} warmup={warmupOf(running)} />}
-        {others.length > 0 && (
-          <ul className={cn('divide-y', running && 'border-t pt-4')}>
-            {others.map((job) => <Job key={job.id} job={job} warmup={warmupOf(job)} />)}
-          </ul>
-        )}
-      </CardContent>
+      {(expanded || problem) && (
+        <CardContent id={detailsId} className="flex flex-col gap-5">
+          {problem && <FieldError>{problem}</FieldError>}
+          {/* A chave recomeça a imagem e o relógio quando a fila passa para a próxima conta. */}
+          {running && <PhoneLive key={running.id} batch={batch} job={running} warmup={warmupOf(running)} />}
+          {expanded && others.length > 0 && (
+            <ul className={cn('divide-y', running && 'border-t pt-4')}>
+              {others.map((job) => <Job key={job.id} job={job} warmup={warmupOf(job)} />)}
+            </ul>
+          )}
+        </CardContent>
+      )}
     </Card>
   )
 }

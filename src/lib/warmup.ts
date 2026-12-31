@@ -1,7 +1,7 @@
-import { addDays, daysBetween, startOfDay, toDay } from '@/lib/dates'
-import { formatMinutes, pluralize } from '@/lib/format'
+import { addDays, daysBetween, fromDay, startOfDay, toDay } from '@/lib/dates'
+import { formatDeadline, formatMinutes, pluralize } from '@/lib/format'
 import { type Platform, platforms } from '@/lib/platform'
-import type { WarmupEntry, WarmupRule, WarmupSession } from '@/lib/types'
+import type { Persona, WarmupEntry, WarmupRule, WarmupSession } from '@/lib/types'
 
 const WARNING_DAYS = 3
 
@@ -15,6 +15,10 @@ export interface WarmupAssessment {
   idleDays: number | null
   doneToday: boolean
   warning: string | null
+  /** Dia em que a conta com aviso volta a aquecer. */
+  releaseDay: string | null
+  /** Dia em que a conta esfria e perde o que já fez, se ninguém usar até lá. */
+  coolDay: string | null
 }
 
 interface WarmupHistory {
@@ -59,7 +63,8 @@ export const assessWarmup = ({ sessions, postedAt, markedWarmAt, rule, now = new
     previous = activity
   }
 
-  const idleDays = previous ? daysBetween(toDate(previous.at), now) : null
+  const last = activities.at(-1)
+  const idleDays = last ? daysBetween(toDate(last.at), now) : null
   const recentWarning = sessions
     .toSorted((a, b) => b.startedAt - a.startedAt)
     .find(({ warning, startedAt }) => warning !== '' && daysBetween(toDate(startedAt), now) < WARNING_DAYS)
@@ -69,13 +74,21 @@ export const assessWarmup = ({ sessions, postedAt, markedWarmAt, rule, now = new
     idleDays,
     doneToday: sessions.some(({ startedAt }) => toDay(toDate(startedAt)) === toDay(now)),
     warning: recentWarning?.warning ?? null,
+    releaseDay: recentWarning ? toDay(addDays(toDate(recentWarning.startedAt), WARNING_DAYS)) : null,
+    coolDay: null,
   }
 
   if (recentWarning) return { ...base, state: 'warning' }
   if (sessions.length === 0 && markedWarmAt === null) return { ...base, state: 'not_started' }
   if (idleDays !== null && idleDays > rule.pauseDays) return { ...base, days: 0, minutes: 0, state: 'cooled' }
-  return { ...base, state: warm ? 'warm' : 'warming' }
+  // Postar depois de esfriar mantém a conta ativa, mas não conta como aquecimento.
+  if (!last || (!warm && days.size === 0)) return { ...base, state: 'cooled' }
+  return { ...base, state: warm ? 'warm' : 'warming', coolDay: toDay(addDays(toDate(last.at), rule.pauseDays + 1)) }
 }
+
+/** Conta com aviso recente fica de fora. */
+export const needsWarmupToday = ({ persona, assessment }: { persona: Pick<Persona, 'status'>; assessment: WarmupAssessment }): boolean =>
+  persona.status === 'active' && !assessment.doneToday && assessment.state !== 'warm' && assessment.state !== 'warning'
 
 export const warmupLabels: Record<WarmupState, string> = {
   not_started: 'Não começou',
@@ -104,6 +117,31 @@ export const glanceAt = ({ state, days, minutes, doneToday }: WarmupAssessment, 
   }
 }
 
+/** Até quando a conta pode ficar parada ou, depois de um aviso, quando ela volta a aquecer. */
+export const describeDeadline = ({ state, releaseDay, coolDay }: WarmupAssessment, now = new Date()): string => {
+  if (releaseDay) return `Volta a aquecer ${formatDeadline(releaseDay, now)}`
+  if (!coolDay) return ''
+  return `${state === 'warm' ? 'Esfria' : 'Perde o progresso'} ${formatDeadline(coolDay, now)} se ficar parada`
+}
+
+const COOLING_SOON_DAYS = 2
+
+export const isCoolingSoon = ({ coolDay }: WarmupAssessment, now = new Date()): boolean =>
+  coolDay !== null && daysBetween(now, fromDay(coolDay)) <= COOLING_SOON_DAYS
+
+/** A situação em poucas palavras, para listas: quanto falta, quando esfria ou quando volta. */
+export const describeStage = (assessment: WarmupAssessment, rule: WarmupRule, now = new Date()): string => {
+  const { state, days, minutes, idleDays } = assessment
+  const descriptions: Record<WarmupState, string> = {
+    not_started: 'Nenhum aquecimento',
+    warming: `${days} de ${pluralize(rule.days, 'dia', 'dias')}, ${minutes} de ${rule.minutes} min`,
+    warm: describeDeadline(assessment, now),
+    cooled: idleDays !== null && idleDays > rule.pauseDays ? `Parada há ${idleDays} dias` : 'Recomeça do zero',
+    warning: describeDeadline(assessment, now),
+  }
+  return descriptions[state]
+}
+
 /** Diz o que falta ou por que a conta está nessa situação. */
 export const explainWarmup = (
   { state, days, minutes, idleDays, warning }: WarmupAssessment, rule: WarmupRule, markedByHand: boolean, platform: Platform = 'tiktok',
@@ -118,7 +156,7 @@ export const explainWarmup = (
     not_started: 'Nenhum aquecimento registrado.',
     warming: `Ainda precisa de ${missing}.`,
     warm: markedByHand ? 'Marcada por você como aquecida.' : 'Cumpriu os dias e os minutos da regra.',
-    cooled: `Parada há ${pluralize(idleDays ?? 0, 'dia', 'dias')}. A contagem recomeça no próximo aquecimento.`,
+    cooled: `${idleDays !== null && idleDays > rule.pauseDays ? `Parada há ${pluralize(idleDays, 'dia', 'dias')}. ` : ''}A contagem recomeça no próximo aquecimento.`,
     warning: `O ${platforms[platform].name} avisou: ${warning}`,
   }
   return explanations[state]
@@ -139,6 +177,15 @@ export const totalWarmup = (sessions: WarmupTotals[]): WarmupTotals =>
     }),
     { minutes: 0, videosWatched: 0, videosPartial: 0, likes: 0, comments: 0, follows: 0, saves: 0 },
   )
+
+/** Só o que aconteceu: "5 curtidas", "1 comentário". */
+export const describeActions = ({ likes, comments, follows, saves }: WarmupTotals): string[] =>
+  [
+    { count: likes, singular: 'curtida', plural: 'curtidas' },
+    { count: comments, singular: 'comentário', plural: 'comentários' },
+    { count: follows, singular: 'perfil seguido', plural: 'perfis seguidos' },
+    { count: saves, singular: 'salvo', plural: 'salvos' },
+  ].flatMap(({ count, singular, plural }) => (count === 0 ? [] : [pluralize(count, singular, plural)]))
 
 export interface WarmupDay {
   day: string

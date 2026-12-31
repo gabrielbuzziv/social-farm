@@ -1,4 +1,4 @@
-import { daysBetween } from '@/lib/dates'
+import { addDays, daysBetween, fromDay } from '@/lib/dates'
 import type { Account, Video } from '@/lib/types'
 import { platforms } from '@/lib/platform'
 
@@ -8,6 +8,7 @@ const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFracti
 const multiplier = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
 const weekdayDate = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+const shortWeekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
 const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const longDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -38,10 +39,22 @@ export const formatPostDate = (seconds: number, now = new Date()): string => {
 
 export const formatDay = (date: Date): string => shortDate.format(date).replaceAll('.', '')
 
+/** Prazo a partir de hoje: "amanhã" ou a data. */
+export const formatDeadline = (day: string, now = new Date()): string => {
+  const date = fromDay(day)
+  const left = daysBetween(now, date)
+  return left <= 0 ? 'hoje' : left === 1 ? 'amanhã' : `em ${formatDay(date)}`
+}
+
+/** Semana que começa em `start`: "27 de dez a 2 de jan". */
+export const formatWeek = (start: Date): string => `${formatDay(start)} a ${formatDay(addDays(start, 6))}`
+
 export const formatWeekday = (date: Date): string => {
   const label = weekdayDate.format(date)
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
+
+export const formatShortWeekday = (date: Date): string => shortWeekday.format(date).replaceAll('.', '')
 
 export const formatTime = (seconds: number): string => time.format(new Date(seconds * 1000))
 

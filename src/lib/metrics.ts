@@ -71,7 +71,7 @@ export const periodStart = (days: number | null, now = new Date()): Date | null 
 export const postedSince = <T extends VideoStats>(videos: T[], start: Date | null): T[] =>
   start === null ? videos : videos.filter((video) => video.postedAt * 1000 >= start.getTime())
 
-export const postingDays = (videos: VideoStats[], days: number, now = new Date()): PostingDay[] => {
+export const postingDays = (videos: Pick<Video, 'postedAt'>[], days: number, now = new Date()): PostingDay[] => {
   const perDay = new Map<string, number>()
   for (const video of videos) {
     const day = toDay(new Date(video.postedAt * 1000))

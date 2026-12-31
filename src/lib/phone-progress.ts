@@ -38,6 +38,13 @@ export const phoneMoment = ({ minutes, progress, failures }: PhoneJob, now: numb
   }
 }
 
+/** Quanto a ponte espera por uma resposta, em `scripts/iphone-session.mjs`. */
+const APPROVAL_MS = 45_000
+
+/** Segundos até o comentário sugerido expirar. O pedido de aprovação é sempre o último evento. */
+export const approvalSecondsLeft = ({ events }: PhoneProgress, now: number): number =>
+  Math.max(0, Math.ceil(((events.at(-1)?.at ?? 0) + APPROVAL_MS - now) / 1000))
+
 /** Mais recente primeiro. Um vídeo longo é visto em partes e viraria várias linhas iguais. */
 export const recentActivity = (events: PhoneProgress['events']): PhoneProgress['events'] =>
   events.filter(({ message }, index) => message !== events[index - 1]?.message).toReversed()

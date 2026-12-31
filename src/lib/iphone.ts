@@ -1,4 +1,5 @@
 import type { AgentId } from '@/lib/agent'
+import { toDay } from '@/lib/dates'
 import type { Device } from '@/lib/device'
 import type { Platform } from '@/lib/platform'
 
@@ -77,6 +78,16 @@ export interface PhoneBatch {
   resumable?: boolean
   stopping: boolean
 }
+
+/** A fila está rodando ou parou hoje antes do fim. */
+export const needsAttention = ({ active, created, jobs }: PhoneBatch, now = new Date()): boolean =>
+  active || (toDay(new Date(created)) === toDay(now) && jobs.some(({ status }) => status !== 'done'))
+
+const finishedStatuses = new Set<PhoneJob['status']>(['done', 'failed', 'stopped'])
+
+/** A vez da conta na fila que está rodando, até a sessão dela terminar. */
+export const openJob = (batch: PhoneBatch | null, accountId: number): PhoneJob | undefined =>
+  batch?.active ? batch.jobs.find((job) => job.accountId === accountId && !finishedStatuses.has(job.status)) : undefined
 
 export const defaultPrompt =
   'Priorize vídeos do tema da persona. Se o feed fugir do tema, busque assuntos ligados a ele. Sugira até dois comentários específicos e naturais por conta.'

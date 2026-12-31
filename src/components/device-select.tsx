@@ -8,14 +8,17 @@ import { setAccountDeviceAction } from '@/lib/actions'
 import type { Device } from '@/lib/device'
 import { accountLabel } from '@/lib/format'
 import type { Account } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 interface DeviceSelectProps {
   account: Account
   devices: Device[]
+  /** Sem borda, para listas em que o campo se repete em toda linha. */
+  quiet?: boolean
 }
 
 /** Troca o aparelho de uma conta na hora. Some quando só há um aparelho e a conta já está nele. */
-export const DeviceSelect = ({ account, devices }: DeviceSelectProps): ReactNode => {
+export const DeviceSelect = ({ account, devices, quiet = false }: DeviceSelectProps): ReactNode => {
   const { revalidate } = useRevalidator()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -31,9 +34,13 @@ export const DeviceSelect = ({ account, devices }: DeviceSelectProps): ReactNode
   }
   const items = devices.map(({ id, name }) => ({ value: id, label: name }))
   return (
-    <div className="mt-1.5">
+    <div>
       <Select items={items} value={account.deviceId} onValueChange={change} disabled={pending}>
-        <SelectTrigger size="sm" aria-label={`Aparelho de ${accountLabel(account)}`} className="max-w-full">
+        <SelectTrigger
+          size="sm"
+          aria-label={`Aparelho de ${accountLabel(account)}`}
+          className={cn('max-w-full', quiet && 'border-transparent bg-transparent shadow-none data-placeholder:text-attention')}
+        >
           <SmartphoneIcon className="text-muted-foreground" /><SelectValue placeholder="Escolher aparelho" />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false} className="w-auto">

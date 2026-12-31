@@ -11,6 +11,8 @@ export interface WarmupOverview {
   portrait: string | null
   sessions: WarmupSession[]
   assessment: WarmupAssessment
+  /** Postagens lidas no TikTok, da mais recente à mais antiga. O painel não lê as do Instagram. */
+  postedAt: number[]
 }
 
 export interface WarmupBoard {
@@ -28,18 +30,15 @@ export const listWarmups = (): WarmupBoard => {
   const warmups = listOverviews(null).flatMap(({ persona, accounts, videos, portrait }) =>
     accounts.map((account): WarmupOverview => {
       const ownSessions = sessions.get(account.id) ?? []
+      const postedAt = videos.filter(({ accountId }) => accountId === account.id).map((video) => video.postedAt)
       return {
         persona,
         account,
         device: account.deviceId === null ? null : devices.get(account.deviceId) ?? null,
         portrait,
         sessions: ownSessions,
-        assessment: assessWarmup({
-          sessions: ownSessions,
-          postedAt: videos.filter(({ accountId }) => accountId === account.id).map(({ postedAt }) => postedAt),
-          markedWarmAt: account.markedWarmAt,
-          rule,
-        }),
+        assessment: assessWarmup({ sessions: ownSessions, postedAt, markedWarmAt: account.markedWarmAt, rule }),
+        postedAt,
       }
     }),
   )
@@ -53,7 +52,3 @@ export const listWarmups = (): WarmupBoard => {
     ),
   }
 }
-
-/** Conta com aviso recente fica de fora. */
-export const needsWarmupToday = ({ persona, assessment }: WarmupOverview): boolean =>
-  persona.status === 'active' && !assessment.doneToday && assessment.state !== 'warm' && assessment.state !== 'warning'

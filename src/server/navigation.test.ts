@@ -44,6 +44,16 @@ describe('getNavigation', () => {
     expect(personas.find(({ name }) => name === 'Duda')).toMatchObject({ accountIds: [], warmup: null })
   })
 
+  it('só oferece desempenho a quem tem conta do TikTok', () => {
+    const personaId = store.insertPersona('Gil', '')
+    store.insertAccount(personaId, 'gil', 'instagram')
+    const metrics = (): Record<string, boolean> => Object.fromEntries(getNavigation().personas.map(({ name, hasMetrics }) => [name, hasMetrics]))
+    expect(metrics()).toMatchObject({ Ana: true, Duda: false, Gil: false })
+    store.insertAccount(personaId, 'gil')
+    expect(metrics()).toMatchObject({ Gil: true })
+    store.deletePersona(personaId)
+  })
+
   it('mostra o aquecimento da conta que mais precisa de atenção', () => {
     const clara = getNavigation().personas.find(({ name }) => name === 'Clara')
     expect(clara?.accountIds).toEqual([accounts['clara.aviso'], accounts['clara.fria']])

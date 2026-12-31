@@ -3,26 +3,36 @@ import '@/test/dom'
 import { cleanup, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppSidebar } from '@/components/app-sidebar'
+import { PhoneQueueProvider } from '@/components/phone-queue'
 import { SyncProvider } from '@/components/sync-provider'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import type { PhoneBatch, PhoneJob } from '@/lib/iphone'
 import type { Navigation } from '@/server/navigation'
 import { renderAt } from '@/test/render-at'
 
 const navigation: Navigation = {
   pendingToday: 2,
   personas: [
-    { id: 1, name: 'Ana', portrait: null, paused: false, accountIds: [11, 12], warmup: { state: 'warming', summary: 'Aquecendo, 4 de 7 dias', progress: 4 / 7, doneToday: true } },
-    { id: 2, name: 'Bia', portrait: null, paused: true, accountIds: [21], warmup: { state: 'warm', summary: 'Aquecida', progress: 1, doneToday: false } },
-    { id: 3, name: 'Duda', portrait: null, paused: false, accountIds: [], warmup: null },
+    { id: 1, name: 'Ana', portrait: null, paused: false, hasMetrics: true, accountIds: [11, 12], warmup: { state: 'warming', summary: 'Aquecendo, 4 de 7 dias', progress: 4 / 7, doneToday: true } },
+    { id: 2, name: 'Bia', portrait: null, paused: true, hasMetrics: true, accountIds: [21], warmup: { state: 'warm', summary: 'Aquecida', progress: 1, doneToday: false } },
+    { id: 3, name: 'Duda', portrait: null, paused: false, hasMetrics: false, accountIds: [], warmup: null },
   ],
 }
 
+const job = (accountId: number, status: PhoneJob['status']): PhoneJob => ({
+  id: String(accountId), accountId, platform: 'tiktok', handle: 'ana', device: { id: 1, name: 'iPhone', system: 'ios', serial: null },
+  minutes: 5, status, detail: '',
+})
+
+let batch: PhoneBatch | null = null
 const show = (address: string, overrides: Partial<Navigation> = {}): void => {
   renderAt(
     <TooltipProvider>
       <SyncProvider staleAccountIds={[]}>
-        <SidebarProvider><AppSidebar navigation={{ ...navigation, ...overrides }} /></SidebarProvider>
+        <PhoneQueueProvider>
+          <SidebarProvider><AppSidebar navigation={{ ...navigation, ...overrides }} /></SidebarProvider>
+        </PhoneQueueProvider>
       </SyncProvider>
     </TooltipProvider>,
     address,
@@ -34,7 +44,10 @@ const current = (): (string | null)[] => screen.getAllByRole('link', { current: 
 describe('barra lateral', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
-    vi.stubGlobal('fetch', async () => Response.json({ ok: true, value: { changes: [], blocked: null, error: null } }))
+    batch = null
+    vi.stubGlobal('fetch', async (path: string) => Response.json(
+      path === '/api/iphone' ? { batch } : { ok: true, value: { changes: [], blocked: null, error: null } },
+    ))
   })
 
   it('mostra os totais de alunos e aulas e abre o curso em outra aba mesmo sem personas', () => {
@@ -65,17 +78,35 @@ describe('barra lateral', () => {
     expect(screen.queryByText(/falta/)).toBeNull()
   })
 
-  it('leva à página da persona sem perder o período escolhido', () => {
-    show('/personas/2?dias=90')
-    expect(persona('Ana')).toHaveAttribute('href', '/personas/1?dias=90')
-    expect(current()).toEqual(['/personas/2?dias=90'])
+  it('troca o que falta pelo andamento enquanto a fila roda', async () => {
+    batch = {
+      id: 'fila', created: 1, minutes: 5, prompt: 'livros', agent: 'codex', active: true, stopping: false,
+      jobs: [job(11, 'done'), job(12, 'running'), job(21, 'queued')],
+    }
+    show('/')
+    expect(await screen.findByText('1 de 3')).toBeVisible()
+    expect(screen.getByRole('link', { name: /^Hoje/ })).toHaveTextContent('Aquecendo, 1 de 3')
+    expect(screen.queryByText(/falta/)).toBeNull()
   })
 
-  it('continua no aquecimento ao trocar de persona, se ela tem conta', () => {
-    show('/aquecimento/12')
-    expect(persona('Ana')).toHaveAttribute('href', '/aquecimento/11')
-    expect(persona('Bia')).toHaveAttribute('href', '/aquecimento/21')
+  it('já tem o lugar da agenda, marcado como em breve', () => {
+    show('/agenda')
+    const agenda = screen.getByRole('link', { name: /^Agenda/ })
+    expect(agenda).toHaveTextContent('Em breve')
+    expect(agenda).toHaveAttribute('href', '/agenda')
+    expect(current()).toEqual(['/agenda'])
+  })
+
+  it('abre as contas da persona', () => {
+    show('/personas/1?conta=12')
+    expect(persona('Bia')).toHaveAttribute('href', '/personas/2')
+    expect(current()).toEqual(['/personas/1'])
+  })
+
+  it('continua no desempenho ao trocar de persona, no mesmo período', () => {
+    show('/personas/2/desempenho?dias=90')
+    expect(persona('Ana')).toHaveAttribute('href', '/personas/1/desempenho?dias=90')
     expect(persona('Duda')).toHaveAttribute('href', '/personas/3')
-    expect(current()).toEqual(['/aquecimento/11'])
+    expect(current()).toEqual(['/personas/2/desempenho?dias=90'])
   })
 })

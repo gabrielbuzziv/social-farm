@@ -1,13 +1,15 @@
 import { type Context, Hono } from 'hono'
 import { decodeArguments } from '@/lib/action-body'
-import { readPeriod, toDays } from '@/lib/filters'
+import { readPeriod, readWeek, toDays } from '@/lib/filters'
 import type { Result } from '@/lib/result'
 import * as actions from '@/server/actions'
 import { postWarmup } from '@/server/routes/aquecimentos'
 import { getPhone, getPhoneLog, getPhoneScreen, postPhone } from '@/server/routes/iphone'
 import { getMedia } from '@/server/routes/media'
 import { postSync } from '@/server/routes/sync'
-import { devicesScreen, homeScreen, panelScreen, personaScreen, warmupAccountScreen, warmupScreen } from '@/server/screens'
+import {
+  accountsScreen, agendaScreen, devicesScreen, panelScreen, performanceScreen, personaPerformanceScreen, personaScreen, todayScreen,
+} from '@/server/screens'
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost'])
 
@@ -15,7 +17,9 @@ const reject = (status: number, error: string): Response => Response.json({ erro
 
 const screen = (data: object | null): Response => (data ? Response.json(data) : reject(404, 'Não encontrado.'))
 
-const daysOf = ({ req }: Context): number | null => toDays(readPeriod(new URL(req.url).searchParams))
+const paramsOf = ({ req }: Context): URLSearchParams => new URL(req.url).searchParams
+
+const daysOf = (context: Context): number | null => toDays(readPeriod(paramsOf(context)))
 
 export const app = new Hono()
 
@@ -26,11 +30,13 @@ app.use(async ({ req }, next) => {
 })
 
 app.get('/api/telas/painel', () => screen(panelScreen()))
-app.get('/api/telas/inicio', (context) => screen(homeScreen(daysOf(context))))
-app.get('/api/telas/personas/:id', (context) => screen(personaScreen(context.req.param('id'), daysOf(context))))
-app.get('/api/telas/aquecimento', () => screen(warmupScreen()))
+app.get('/api/telas/hoje', () => screen(todayScreen()))
+app.get('/api/telas/contas', () => screen(accountsScreen()))
+app.get('/api/telas/agenda', (context) => screen(agendaScreen(readWeek(paramsOf(context)))))
+app.get('/api/telas/desempenho', (context) => screen(performanceScreen(daysOf(context))))
+app.get('/api/telas/personas/:id', ({ req }) => screen(personaScreen(req.param('id'))))
+app.get('/api/telas/personas/:id/desempenho', (context) => screen(personaPerformanceScreen(context.req.param('id'), daysOf(context))))
 app.get('/api/telas/aparelhos', async () => screen(await devicesScreen()))
-app.get('/api/telas/aquecimento/:id', ({ req }) => screen(warmupAccountScreen(req.param('id'))))
 
 /** Muda quando o painel fecha e abre de novo; a tela usa para saber que a atualização terminou. */
 app.get('/api/processo', () => Response.json({ pid: process.pid }))

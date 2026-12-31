@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { WarmupSession } from '@/lib/types'
-import { assessWarmup, explainWarmup, glanceAt, totalWarmup, warmupDays } from '@/lib/warmup'
+import {
+  type WarmupAssessment, assessWarmup, describeActions, describeDeadline, describeStage, explainWarmup, glanceAt, isCoolingSoon,
+  needsWarmupToday, totalWarmup, warmupDays,
+} from '@/lib/warmup'
 
 const now = new Date(2026, 11, 28, 15)
 const rule = { days: 3, minutes: 45, pauseDays: 7 }
@@ -45,6 +48,39 @@ describe('assessWarmup', () => {
     expect(assess([...base, session(2, { warning: 'Ação bloqueada' })])).toMatchObject({ state: 'warning', warning: 'Ação bloqueada' })
     expect(assess([...base, session(3, { warning: 'Ação bloqueada' })]).state).toBe('warm')
   })
+  it('não volta a aquecer só porque a conta postou depois de esfriar', () => {
+    const cooled = [session(20), session(19), session(18)]
+    expect(assess(cooled, { postedAt: [daysAgo(1)] })).toMatchObject({ state: 'cooled', days: 0, idleDays: 1 })
+    expect(assess([...cooled, session(0)], { postedAt: [daysAgo(1)] })).toMatchObject({ state: 'warming', days: 1 })
+  })
+  it('diz o dia em que esfria, contando a partir da última atividade', () => {
+    expect(assess([session(6)])).toMatchObject({ state: 'warming', coolDay: '2026-12-30' })
+    expect(assess([session(6)], { postedAt: [daysAgo(1)] }).coolDay).toBe('2027-01-04')
+    expect(assess([], { markedWarmAt: daysAgo(0) })).toMatchObject({ state: 'warm', coolDay: '2027-01-05' })
+    expect([assess([]), assess([session(9)])].map(({ coolDay }) => coolDay)).toEqual([null, null])
+  })
+  it('diz o dia em que o aviso deixa de segurar a conta', () => {
+    const warned = assess([session(1, { warning: 'Ação bloqueada' })])
+    expect(warned).toMatchObject({ releaseDay: '2026-12-30', coolDay: null })
+    expect(assessWarmup({ sessions: [session(1, { warning: 'Ação bloqueada' })], postedAt: [], markedWarmAt: null, rule, now: new Date(2026, 11, 30, 0, 1) }))
+      .toMatchObject({ state: 'warming', releaseDay: null })
+  })
+})
+
+describe('needsWarmupToday', () => {
+  const needs = (assessment: WarmupAssessment, status: 'active' | 'paused' = 'active'): boolean =>
+    needsWarmupToday({ persona: { status }, assessment })
+
+  it('pede quem não começou, quem está no meio e quem esfriou', () => {
+    expect([assess([]), assess([session(1)]), assess([session(9)])].map((assessment) => needs(assessment))).toEqual([true, true, true])
+  })
+  it('deixa de fora quem já aqueceu hoje, quem está aquecida, quem tem aviso e a persona pausada', () => {
+    const others = [
+      assess([session(0)]), assess([], { markedWarmAt: daysAgo(1) }), assess([session(1, { warning: 'Ação bloqueada' })]),
+    ]
+    expect(others.map((assessment) => needs(assessment))).toEqual([false, false, false])
+    expect(needs(assess([]), 'paused')).toBe(false)
+  })
 })
 
 describe('glanceAt', () => {
@@ -65,6 +101,40 @@ describe('glanceAt', () => {
     expect(glance([])).toMatchObject({ summary: 'Não começou', progress: 0 })
     expect(glance([session(9)])).toMatchObject({ summary: 'Esfriou', progress: 0 })
     expect(glance([session(0, { warning: 'Ação bloqueada' })])).toMatchObject({ summary: 'Com aviso', doneToday: true })
+  })
+})
+
+describe('prazo', () => {
+  const deadline = (sessions: WarmupSession[], extra = {}): string => describeDeadline(assess(sessions, extra), now)
+
+  it('avisa até quando a conta pode ficar parada', () => {
+    expect(deadline([], { markedWarmAt: daysAgo(1) })).toBe('Esfria em 4 de jan se ficar parada')
+    expect(deadline([session(7)])).toBe('Perde o progresso amanhã se ficar parada')
+  })
+  it('diz quando a conta com aviso volta', () => {
+    expect(deadline([session(2, { warning: 'Ação bloqueada' })])).toBe('Volta a aquecer amanhã')
+  })
+  it('não inventa prazo para quem não tem o que perder', () => {
+    expect([deadline([]), deadline([session(9)])]).toEqual(['', ''])
+  })
+  it('só chama a atenção nos dois últimos dias', () => {
+    const soon = (sessions: WarmupSession[]): boolean => isCoolingSoon(assess(sessions), now)
+    expect([soon([session(5)]), soon([session(6)]), soon([session(7)]), soon([session(9)]), soon([])]).toEqual([false, true, true, false, false])
+  })
+})
+
+describe('describeStage', () => {
+  const stage = (sessions: WarmupSession[], extra = {}): string => describeStage(assess(sessions, extra), rule, now)
+
+  it('resume cada situação em poucas palavras', () => {
+    expect(stage([])).toBe('Nenhum aquecimento')
+    expect(stage([session(1), session(0)])).toBe('2 de 3 dias, 30 de 45 min')
+    expect(stage([], { markedWarmAt: daysAgo(0) })).toBe('Esfria em 5 de jan se ficar parada')
+    expect(stage([session(0, { warning: 'Ação bloqueada' })])).toBe('Volta a aquecer em 31 de dez')
+  })
+  it('separa quem parou de quem só posta', () => {
+    expect(stage([session(9)])).toBe('Parada há 9 dias')
+    expect(stage([session(20)], { postedAt: [daysAgo(1)] })).toBe('Recomeça do zero')
   })
 })
 
@@ -93,6 +163,11 @@ describe('relatório', () => {
   it('soma tudo o que foi feito', () => {
     expect(totalWarmup([session(1), session(0)])).toEqual({ minutes: 30, videosWatched: 20, videosPartial: 6, likes: 10, comments: 2, follows: 2, saves: 4 })
     expect(totalWarmup([]).minutes).toBe(0)
+  })
+  it('lista só as interações que aconteceram, no singular e no plural', () => {
+    expect(describeActions(session(0))).toEqual(['5 curtidas', '1 comentário', '1 perfil seguido', '2 salvos'])
+    expect(describeActions(session(0, { likes: 1, comments: 0, follows: 0, saves: 0 }))).toEqual(['1 curtida'])
+    expect(describeActions(totalWarmup([]))).toEqual([])
   })
   it('monta a régua terminando hoje', () => {
     const days = warmupDays([session(0), session(0, { startedAt: daysAgo(0, 9) }), session(1, { warning: 'x' })], 3, now)

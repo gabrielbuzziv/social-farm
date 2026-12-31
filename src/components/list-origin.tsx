@@ -7,7 +7,7 @@ export interface PageLink {
 }
 
 /** Telas de onde se entra em uma persona. */
-const listLabels = new Map([['/', 'Visão geral'], ['/aquecimento', 'Aquecimento']])
+const listLabels = new Map([['/', 'Hoje'], ['/contas', 'Contas'], ['/agenda', 'Agenda'], ['/desempenho', 'Desempenho']])
 
 const ListOriginContext = createContext<PageLink | null>(null)
 

@@ -84,7 +84,7 @@ export const PhotoGallery = ({ personaId, photos }: PhotoGalleryProps): ReactNod
 
   return (
     <Card>
-      <CardHeader><CardTitle>Fotos</CardTitle></CardHeader>
+      <CardHeader><CardTitle><h2>Fotos</h2></CardTitle></CardHeader>
       <CardContent className="flex flex-col gap-3">
         <ul className="grid grid-cols-4 gap-2">
           {photos.map((photo, index) => (

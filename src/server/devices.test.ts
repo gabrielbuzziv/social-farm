@@ -12,7 +12,7 @@ vi.mock('@/lib/iphone', async (original) => ({ ...await original<object>(), phon
 const store = await import('@/server/store')
 const { getDb } = await import('@/server/db')
 const actions = await import('@/server/actions')
-const { devicesScreen, warmupScreen } = await import('@/server/screens')
+const { devicesScreen, todayScreen } = await import('@/server/screens')
 const { latestBatch, runBatch, startBatch } = await import('@/server/iphone-runner')
 
 const script = (name: string, body: string): void => writeFileSync(path.join(dir, name), body, { mode: 0o700 })
@@ -75,7 +75,7 @@ it('cadastra o Android com as contas dele e devolve as contas ao remover', async
   expect([store.getAccount(stays)?.deviceId, store.getAccount(moves)?.deviceId]).toEqual([galaxy.id, null])
   await actions.deleteDeviceAction(galaxy.id)
   expect(store.getAccount(stays)?.deviceId).toBeNull()
-  expect(warmupScreen().phoneAccounts.map(({ reason }) => reason)).toEqual(['Sem aparelho', 'Sem aparelho', 'Sem aparelho'])
+  expect(todayScreen().sessionAccounts.map(({ reason }) => reason)).toEqual(['Sem aparelho', 'Sem aparelho', 'Sem aparelho'])
   await expect(startBatch([stays], 3, 'teste')).rejects.toThrow('Sem aparelho')
 })
 

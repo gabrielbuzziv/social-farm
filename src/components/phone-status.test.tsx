@@ -25,7 +25,7 @@ let batch: PhoneBatch
 let down = false
 const picture = vi.fn<() => Response>()
 const command = vi.fn<(body: unknown) => void>()
-const show = (): void => { renderAt(<PhoneQueueProvider><PhoneStatus warmups={[]} /></PhoneQueueProvider>, '/aquecimento') }
+const show = (): void => { renderAt(<PhoneQueueProvider><PhoneStatus warmups={[]} /></PhoneQueueProvider>) }
 const statValue = (label: string): string | null | undefined => screen.getByText(label).parentElement?.querySelector('dd')?.textContent
 
 describe('andamento da fila', () => {
@@ -73,6 +73,7 @@ describe('andamento da fila', () => {
     const running = watching()
     batch = batchOf({ ...running, progress: { ...running.progress!, pending: { id: 'sugestao', autor: '@lia', legenda: 'Mala', comentario: 'E as meias?' } } })
     show()
+    expect(await screen.findByRole('timer')).toHaveTextContent(/^Expira em 4[3-5] s$/)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Aprovar e publicar' }))
     await waitFor(() => expect(command).toHaveBeenCalledWith({ action: 'approve', id: 'fila', suggestion: 'sugestao' }))
@@ -137,6 +138,28 @@ describe('andamento da fila', () => {
     await userEvent.setup().click(await screen.findByText('Ver histórico'))
     expect(await screen.findByText(message)).toBeVisible()
     expect(screen.getByText('Falhou · 3 tentativas')).toBeVisible()
+  })
+
+  it('ocupa uma linha quando deu tudo certo e mostra as contas a pedido', async () => {
+    batch = batchOf(job({ status: 'done' }), job({ id: 'b', accountId: 2, handle: 'duda', status: 'done' }))
+    show()
+    const user = userEvent.setup()
+    const toggle = await screen.findByRole('button', { name: 'Ver detalhes' })
+    expect(screen.getByRole('heading', { name: /Última fila/ })).toHaveTextContent('2 de 2 concluídas')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Concluída')).toBeNull()
+    await user.click(toggle)
+    expect(screen.getAllByText('Concluída')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Ocultar' }))
+    expect(screen.queryByText('Concluída')).toBeNull()
+  })
+
+  it('recolhe a falha de outro dia, mas ainda deixa retomar', async () => {
+    batch = { ...batchOf(job({ status: 'failed', detail: 'Perfil divergente.' })), created: Date.now() - 48 * 60 * 60_000, resumable: true }
+    show()
+    expect(await screen.findByRole('button', { name: 'Ver detalhes' })).toBeVisible()
+    expect(screen.queryByText('Perfil divergente.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Retomar' })).toBeEnabled()
   })
 
   it('não pede imagem do iPhone quando a fila terminou', async () => {

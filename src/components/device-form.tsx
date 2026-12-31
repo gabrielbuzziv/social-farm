@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useId } from 'react'
 import { type Control, type FieldPath, type FieldValues, useController } from 'react-hook-form'
+import { AccountName } from '@/components/account-name'
 import { DialogForm, FormDialog } from '@/components/form/form-dialog'
 import { TextField } from '@/components/form/text-field'
 import { useActionForm } from '@/components/form/use-action-form'
@@ -7,7 +8,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { FieldError, FieldSet, FieldTitle } from '@/components/ui/field'
 import { addDeviceAction, updateDeviceAction } from '@/lib/actions'
 import type { ConnectedDevice, Device } from '@/lib/device'
-import { accountLabel } from '@/lib/format'
 import { type EditDeviceInput, type NewDeviceInput, editDeviceSchema, newDeviceSchema } from '@/schemas/device'
 import type { DeviceAccount } from '@/server/screens'
 
@@ -33,7 +33,10 @@ const AccountsField = <Values extends FieldValues>({ control, name, accounts, de
               checked={selected.includes(id)}
               onCheckedChange={(checked) => field.onChange(checked ? [...selected, id] : selected.filter((other) => other !== id))}
             />
-            <span className="min-w-0 flex-1 truncate"><span className="font-medium">{persona}</span> <span className="text-muted-foreground">{accountLabel(account)}</span></span>
+            <span className="min-w-0 flex-1 leading-snug">
+              <span className="block truncate font-medium">{persona}</span>
+              <AccountName account={account} className="text-[13px] text-muted-foreground" />
+            </span>
             {/* Marcar aqui tira a conta do outro aparelho. */}
             {device && device.id !== deviceId && <span className="max-w-32 truncate text-xs text-muted-foreground">{device.name}</span>}
           </label>

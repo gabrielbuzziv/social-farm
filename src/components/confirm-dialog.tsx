@@ -9,7 +9,10 @@ import { useAction } from '@/hooks/use-action'
 import type { Result } from '@/lib/result'
 
 interface ConfirmDialogProps {
-  trigger: ReactElement
+  trigger?: ReactElement
+  /** Para abrir de fora, como por um item de menu. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   title: string
   message: string
   confirmLabel: string
@@ -18,15 +21,19 @@ interface ConfirmDialogProps {
 }
 
 /** Pede confirmação antes de apagar algo. A janela só fecha quando a ação dá certo. */
-export const ConfirmDialog = ({ trigger, title, message, confirmLabel, action, onDone }: ConfirmDialogProps): ReactNode => {
-  const [open, setOpen] = useState(false)
+export const ConfirmDialog = ({
+  trigger, open: openFromOutside, onOpenChange, title, message, confirmLabel, action, onDone,
+}: ConfirmDialogProps): ReactNode => {
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = openFromOutside ?? ownOpen
+  const setOpen = onOpenChange ?? setOwnOpen
   const { pending, error, run } = useAction(action, () => {
     setOpen(false)
     onDone?.()
   })
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={trigger} />
+      {trigger && <AlertDialogTrigger render={trigger} />}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

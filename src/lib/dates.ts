@@ -8,6 +8,9 @@ export const toDay = (date: Date): string => {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+/** O contrário de `toDay`. Meio-dia fica longe da virada do dia e do horário de verão. */
+export const fromDay = (day: string): Date => new Date(`${day}T12:00`)
+
 /** Formato do campo datetime-local, no horário deste Mac. */
 export const toDateTimeInput = (date: Date): string =>
   `${toDay(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
@@ -17,6 +20,9 @@ export const startOfDay = (date: Date): Date =>
 
 export const addDays = (date: Date, amount: number): Date =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount)
+
+/** O domingo que abre a semana, como nos calendários brasileiros. */
+export const startOfWeek = (date: Date): Date => addDays(startOfDay(date), -date.getDay())
 
 export const daysBetween = (from: Date, to: Date): number =>
   Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / DAY_MS)

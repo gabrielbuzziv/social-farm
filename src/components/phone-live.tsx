@@ -1,25 +1,17 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { AccountName } from '@/components/account-name'
+import { CommentReview } from '@/components/comment-review'
 import { LiveDot } from '@/components/live-dot'
 import { PhoneHistory } from '@/components/phone-history'
-import { usePhoneQueue } from '@/components/phone-queue'
 import { PhoneScreen } from '@/components/phone-screen'
 import { Portrait } from '@/components/portrait'
 import { Stat } from '@/components/stat'
-import { Button } from '@/components/ui/button'
-import { accountLabel, formatCount, formatDuration } from '@/lib/format'
-import { phoneRetryDelays, type PhoneBatch, type PhoneJob, type Suggestion } from '@/lib/iphone'
+import { useNow } from '@/hooks/use-now'
+import { formatCount, formatDuration } from '@/lib/format'
+import { phoneRetryDelays, type PhoneBatch, type PhoneJob } from '@/lib/iphone'
 import { type PhoneMoment, type PhoneStage, phoneMoment } from '@/lib/phone-progress'
 import { cn } from '@/lib/utils'
 import type { WarmupOverview } from '@/server/warmup-overview'
-
-const useNow = (): number => {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
 
 interface PhoneProfileProps {
   job: PhoneJob
@@ -34,8 +26,11 @@ export const PhoneProfile = ({ job, warmup, className }: PhoneProfileProps): Rea
       <Portrait personaId={warmup?.persona.id ?? job.accountId} name={warmup?.persona.name ?? job.handle} file={warmup?.portrait ?? null} />
     </span>
     <div className="min-w-0">
-      <h3 className="truncate font-medium">{warmup?.persona.name ?? accountLabel(job)}</h3>
-      <p className="truncate text-muted-foreground">{warmup && `${accountLabel(job)}, `}{job.device.name}</p>
+      <h3 className="truncate font-medium">{warmup?.persona.name ?? <AccountName account={job} />}</h3>
+      <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+        {warmup && <><AccountName account={job} /><span aria-hidden>·</span></>}
+        <span className="max-w-1/2 shrink-0 truncate">{job.device.name}</span>
+      </p>
     </div>
   </div>
 )
@@ -70,27 +65,6 @@ const Stages = ({ moment: { stage, elapsedSeconds, totalSeconds } }: StagesProps
   )
 }
 
-interface CommentReviewProps {
-  batch: PhoneBatch
-  suggestion: Suggestion
-}
-
-/** Nenhum comentário sai sem a aprovação de quem está no painel. */
-const CommentReview = ({ batch, suggestion }: CommentReviewProps): ReactNode => {
-  const { busy, send } = usePhoneQueue()
-  const disabled = busy || batch.stopping
-  return (
-    <div role="status" className="flex flex-col gap-2 rounded-lg bg-muted p-3">
-      <p className="text-muted-foreground">{suggestion.autor} · {suggestion.legenda}</p>
-      <blockquote className="font-medium">{suggestion.comentario}</blockquote>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={disabled} onClick={() => void send({ action: 'approve', id: batch.id, suggestion: suggestion.id })}>Aprovar e publicar</Button>
-        <Button variant="outline" disabled={disabled} onClick={() => void send({ action: 'skip', id: batch.id, suggestion: suggestion.id })}>Ignorar</Button>
-      </div>
-    </div>
-  )
-}
-
 interface PhoneLiveProps {
   batch: PhoneBatch
   job: PhoneJob
@@ -102,10 +76,11 @@ export const PhoneLive = ({ batch, job, warmup }: PhoneLiveProps): ReactNode => 
   const moment = phoneMoment(job, useNow())
   const attempt = job.attempt && job.attempt > 1 ? `Tentativa ${job.attempt} de ${job.maxAttempts ?? phoneRetryDelays.length + 1} · ` : ''
   return (
-    <div className="grid gap-6 @2xl/main:grid-cols-[13rem_minmax(0,1fr)] @2xl/main:gap-8">
-      <PhoneScreen device={job.device.name} className="mx-auto w-52" />
+    <div className="grid gap-6 @xl/main:grid-cols-[13rem_minmax(0,1fr)] @2xl/main:gap-8">
+      {/* Em uma coluna só, a imagem vai para o fim: um comentário para aprovar expira em 45 segundos e precisa aparecer antes. */}
+      <PhoneScreen device={job.device.name} className="order-last mx-auto w-52 @xl/main:order-none" />
       <div className="flex min-w-0 flex-col gap-5">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <PhoneProfile job={job} warmup={warmup} className="size-12" />
           <p className="shrink-0 text-muted-foreground tabular-nums">
             <span className="text-2xl font-semibold text-foreground">{formatDuration(moment.elapsedSeconds)}</span> de {formatDuration(moment.totalSeconds)}
@@ -116,8 +91,8 @@ export const PhoneLive = ({ batch, job, warmup }: PhoneLiveProps): ReactNode => 
           <span className="flex h-7 items-center"><LiveDot active={!batch.stopping} /></span>
           {batch.stopping ? 'Interrompendo a sessão' : attempt + moment.activity}
         </p>
-        {job.progress?.pending && <CommentReview batch={batch} suggestion={job.progress.pending} />}
-        <dl className="grid grid-cols-2 gap-4 border-y py-4 @md/main:grid-cols-4">
+        {job.progress?.pending && <CommentReview batch={batch} job={job} className="rounded-lg bg-muted p-3" />}
+        <dl className="grid grid-cols-2 gap-4 border-y py-4 @2xl/main:grid-cols-4">
           <Stat label={moment.videos === 1 ? 'Vídeo visto' : 'Vídeos vistos'} value={formatCount(moment.videos)} />
           <Stat label={moment.likes === 1 ? 'Curtida' : 'Curtidas'} value={formatCount(moment.likes)} />
           <Stat label={moment.comments === 1 ? 'Comentário' : 'Comentários'} value={formatCount(moment.comments)} />

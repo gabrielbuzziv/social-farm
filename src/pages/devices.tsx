@@ -1,6 +1,7 @@
 import { PencilIcon, RefreshCwIcon, SmartphoneIcon, Trash2Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLoaderData, useRevalidator } from 'react-router'
+import { AccountName } from '@/components/account-name'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { EditDevice, NewDevice } from '@/components/device-form'
 import { IconButton } from '@/components/icon-button'
@@ -10,7 +11,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { deleteDeviceAction } from '@/lib/actions'
 import { systems } from '@/lib/device'
-import { accountLabel } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { DevicesScreen } from '@/server/screens'
 
@@ -42,12 +42,16 @@ const DeviceRow = ({ device, accounts }: DeviceRowProps): ReactNode => {
         <h3 className="truncate font-medium">{name}</h3>
         <p className="flex items-center gap-2 text-muted-foreground">
           {name !== systems[system].name && <span>{systems[system].name}</span>}
-          <span className="flex items-center gap-1.5"><span aria-hidden className={cn('size-2 rounded-full', ready ? 'bg-primary' : 'bg-foreground/25')} />{ready ? 'Conectado' : connected ? 'Precisa de atenção' : 'Desconectado'}</span>
+          <span className="flex items-center gap-1.5"><span aria-hidden className={cn('size-2 rounded-full', ready ? 'bg-success' : 'bg-foreground/25')} />{ready ? 'Conectado' : connected ? 'Precisa de atenção' : 'Desconectado'}</span>
         </p>
         {problem && <p className="mt-1 text-pretty text-destructive">{problem}</p>}
-        <p className="mt-1.5 text-pretty wrap-anywhere">
-          {own.length === 0 ? <span className="text-muted-foreground">Nenhuma conta</span> : own.map(accountLabel).join(', ')}
-        </p>
+        {own.length === 0 ? (
+          <p className="mt-1.5 text-muted-foreground">Nenhuma conta</p>
+        ) : (
+          <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-4 gap-y-1.5">
+            {own.map((account) => <li key={account.id}><AccountName account={account} /></li>)}
+          </ul>
+        )}
       </div>
       <div className="flex shrink-0 gap-1">
         <EditDevice device={device} accounts={accounts} trigger={<IconButton label={`Editar ${name}`}><PencilIcon /></IconButton>} />
