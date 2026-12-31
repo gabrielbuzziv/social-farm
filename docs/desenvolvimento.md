@@ -6,7 +6,7 @@ A tela é React com [Vite](https://vite.dev) e React Router. O servidor é Hono 
 
 | Pasta | O que tem |
 | --- | --- |
-| `src/pages/`, `src/components/` | Tela. Os endereços e o que cada um carrega ficam em `src/router.tsx` |
+| `src/pages/`, `src/components/` | Tela. Os endereços e o que cada um carrega ficam em `src/routes.tsx` |
 | `src/server/` | Banco, TikTok, arquivos, aparelhos e fila de sessões. Só o Node abre estes arquivos |
 | `src/lib/`, `src/schemas/` | Funções puras e regras que os dois lados usam |
 
@@ -37,7 +37,17 @@ Para criar um formulário:
 
 1. Escreva o esquema em `src/schemas/`.
 2. Crie a ação em `src/server/actions.ts` e acrescente a linha dela em `src/lib/actions.ts`. Comece por `validate(esquema, dados)`. Se só o servidor puder achar o erro, devolva `failure('mensagem', 'campo')` e ele aparece no campo certo.
-3. Monte a tela com `useActionForm`, `DialogForm` e os campos de `src/components/form/`. O exemplo mais curto está em `src/components/account-list.tsx`.
+3. Monte a tela com `useActionForm`, `DialogForm` e os campos de `src/components/form/`. O exemplo mais curto está em `src/components/link-account.tsx`.
+
+## O que está marcado como "Em breve"
+
+O agendamento de postagens ainda não existe, mas já tem lugar na tela. O selo e o botão ficam em `src/components/soon.tsx`: procure por `SoonTag` e `SchedulePost` para achar cada ponto a ligar.
+
+| Onde | O que entra |
+| --- | --- |
+| **Hoje**, em **Prontas para postar** | As postagens do dia |
+| **Agenda** | A postagem no dia marcado. As vagas tracejadas são o `EmptySlot` de `src/components/agenda-grid.tsx` |
+| Cartão da conta aquecida, na página da persona | O agendamento já com a conta escolhida |
 
 ## iPhone e Android
 
