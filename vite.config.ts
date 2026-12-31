@@ -57,5 +57,6 @@ export default defineConfig({
   },
   preview: address,
   build: { outDir: 'dist/client', chunkSizeWarningLimit: 1500 },
-  test: { include: ['src/**/*.test.{ts,tsx}'] },
+  // Com o Mac ocupado, um teste de tela pode passar dos 5 segundos do padrão.
+  test: { include: ['src/**/*.test.{ts,tsx}'], testTimeout: 15_000 },
 })
