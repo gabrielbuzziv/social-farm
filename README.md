@@ -151,7 +151,7 @@ Em **Agenda**, clique em **Agendar aquecimento**. Escolha os dias, até dois hor
 
 - Deixe o **painel aberto**, o **Mac acordado** e o **celular no cabo e desbloqueado**.
 - Se o celular estiver bloqueado, outra fila estiver rodando ou o Mac estiver dormindo, o aquecimento espera por até 2 horas. Depois disso, aparece um aviso em **Hoje** e em **Agenda**, com o botão **Rodar agora**.
-- Contas pausadas, já aquecidas, com aviso recente ou com duas sessões no dia ficam de fora daquele horário.
+- Contas pausadas, com aviso recente ou com duas sessões no dia ficam de fora daquele horário. As já aquecidas também: elas voltam sozinhas se esfriarem, e você pode aquecê-las de novo em **Aquecer contas**.
 - Comentários continuam exigindo sua aprovação. Sem ninguém por perto, as sugestões expiram e nada é publicado.
 
 ## Dúvidas frequentes

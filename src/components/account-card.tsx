@@ -70,7 +70,15 @@ export const AccountCard = ({ warmup, rule, devices, sessionAccounts }: AccountC
           </LinkButton>
         ) : (
           <>
-            {canWarm && <StartPhoneSession accounts={sessionAccounts} selected={[account.id]} label="Aquecer" description={`Aquecer ${accountLabel(account)}`} />}
+            {canWarm && (
+              <StartPhoneSession
+                accounts={sessionAccounts}
+                selected={[account.id]}
+                label="Aquecer"
+                description={`Aquecer ${accountLabel(account)}`}
+                variant={assessment.state === 'warm' ? 'outline' : 'default'}
+              />
+            )}
             <RegisterWarmup account={account} variant="outline" />
             {assessment.state === 'warm' && <SchedulePost />}
           </>

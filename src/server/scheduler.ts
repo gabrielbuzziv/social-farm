@@ -1,6 +1,6 @@
 import { addDays } from '@/lib/dates'
 import { formatTime } from '@/lib/format'
-import type { PhoneBatch } from '@/lib/iphone'
+import { type PhoneBatch, scheduleReason } from '@/lib/iphone'
 import { type Result, failure, success } from '@/lib/result'
 import { LATE_LIMIT_MINUTES, type Schedule, type ScheduleRun, occurrencesBetween } from '@/lib/schedule'
 import { checkPhone, findBatch, latestBatch, phoneAccount, phoneBusy, startBatch, stopped } from '@/server/iphone-runner'
@@ -41,7 +41,9 @@ const nameOf = ({ dueAt }: ScheduleRun): string => `O aquecimento das ${formatTi
 
 /** Quem pode aquecer agora. Quem perde o progresso antes vai na frente, como em Hoje. */
 const eligible = ({ ids }: Schedule): WarmupOverview[] =>
-  listWarmups().warmups.filter((warmup) => ids.includes(warmup.account.id) && !phoneAccount(warmup).reason).toSorted(byDeadline)
+  listWarmups().warmups
+    .filter((warmup) => ids.includes(warmup.account.id) && !scheduleReason(phoneAccount(warmup).reason, warmup.assessment.state === 'warm'))
+    .toSorted(byDeadline)
 
 const outcomeOf = (batch: PhoneBatch): RunUpdate => {
   const { jobs } = batch

@@ -64,7 +64,7 @@ Cada horário que chega vira uma linha em `schedule_runs`:
 | `missed` | Não começou em `LATE_LIMIT_MINUTES` |
 | `skipped` | Ninguém podia aquecer ou a pessoa parou a fila |
 
-As contas são escolhidas na hora, com a regra de `phoneAccount`. `phoneBusy`, em `src/server/iphone-runner.ts`, é o único lugar que diz se o celular está livre.
+As contas são escolhidas na hora, com a regra de `phoneAccount`, mais `scheduleReason`, que deixa de fora as já aquecidas. `phoneBusy`, em `src/server/iphone-runner.ts`, é o único lugar que diz se o celular está livre.
 
 Para testar sem esperar o relógio nem tocar no celular, passe `now`, `start`, `checkDevice` e `notify` para `runSchedules`, como em `src/server/scheduler.test.ts`.
 

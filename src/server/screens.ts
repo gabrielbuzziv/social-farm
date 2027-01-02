@@ -1,6 +1,6 @@
 import { addDays, startOfDay, toDay } from '@/lib/dates'
 import type { ConnectedDevice, Device } from '@/lib/device'
-import { DAILY_LIMIT, type PhoneAccount } from '@/lib/iphone'
+import { DAILY_LIMIT, type PhoneAccount, scheduleReason } from '@/lib/iphone'
 import { postingDays } from '@/lib/metrics'
 import type { Platform } from '@/lib/platform'
 import { type Schedule, type ScheduleRun, nextOccurrence, occurrencesBetween } from '@/lib/schedule'
@@ -26,10 +26,13 @@ export const panelScreen = (): PanelScreen => ({ navigation: getNavigation(), st
 export interface SessionAccount extends PhoneAccount {
   persona: string
   pending: boolean
+  /** Já cumpriu a regra. Pode rodar de novo, mas só quando a pessoa escolhe. */
+  warm: boolean
 }
 
 const toSessionAccount = (warmup: WarmupOverview): SessionAccount => ({
   ...phoneAccount(warmup), persona: warmup.persona.name, pending: needsWarmupToday(warmup),
+  warm: warmup.assessment.state === 'warm',
 })
 
 const toSeconds = (date: Date): number => date.getTime() / 1000
@@ -148,7 +151,7 @@ export const agendaScreen = (weekStart: Date, now = new Date()): AgendaScreen =>
       .map((warmup) => {
         const { persona, account, portrait, sessions, postedAt } = warmup
         const posts = postingDays(postedAt.map((at) => ({ postedAt: at })), 7, lastDay)
-        const planned = plannedFor(account.id, phoneAccount(warmup).reason, schedules, weekStart, now)
+        const planned = plannedFor(account.id, scheduleReason(phoneAccount(warmup).reason, warmup.assessment.state === 'warm'), schedules, weekStart, now)
         return {
           persona, account, portrait,
           days: warmupDays(sessions, 7, lastDay).map(({ date, minutes, hasWarning }, index) => (

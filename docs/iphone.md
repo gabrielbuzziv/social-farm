@@ -6,7 +6,7 @@ Prepare a IA e o iPhone com `pnpm configurar`. As sessões usam o GPT, pelo Code
 
 Em **Hoje**, clique em **Aquecer contas**. As que faltam hoje já vêm marcadas. Para aquecer uma só, clique em **Aquecer** no cartão dela, na página da persona. Escolha **GPT** ou **Claude** em **Quem conduz a sessão** e, se precisar, edite o prompt. A escolha vale para a fila inteira, inclusive ao retomar, e aparece marcada na próxima vez. Em **Minutos por conta**, arraste os dois controles da barra ou digite os valores nas pontas. O intervalo precisa ter pelo menos 1 minuto de diferença. O painel sorteia uma duração por conta, incluindo os extremos. A escala aumenta ao chegar ao fim da barra. Para navegar por exatamente 3 minutos em cada conta, marque **Tempo fixo** e escolha `3`.
 
-A fila aceita contas das duas redes e de vários aparelhos na ordem de seleção, uma por vez. O painel escolhe o app e o aparelho pelo cadastro. Contas sem aparelho, pausadas, aquecidas, com aviso recente ou duas sessões no dia ficam indisponíveis. O painel confere as regras novamente a cada troca.
+A fila aceita contas das duas redes e de vários aparelhos na ordem de seleção, uma por vez. O painel escolhe o app e o aparelho pelo cadastro. As contas aquecidas ficam na aba **Aquecidas** da janela e só entram na fila se você as marcar. Contas sem aparelho, pausadas, com aviso recente ou duas sessões no dia ficam indisponíveis. O painel confere as regras novamente a cada troca.
 
 No TikTok, o relógio só começa quando a ponte encontra o @ da conta no cabeçalho do próprio perfil. Ela reconhece o botão **Mudar de conta** ou a combinação de **Editar**, **Menu** e **Privado**. O @ de um vídeo ou da biografia não vale como confirmação.
 

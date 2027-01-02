@@ -47,12 +47,12 @@ describe('telas', () => {
     const names = warmups.map(({ persona }) => persona.name)
     expect(names.slice(0, 3)).toEqual(['Zoe', 'Lia', 'Ana'])
     expect(sessionAccounts.map(({ persona }) => persona)).toEqual(names)
-    expect(Object.fromEntries(sessionAccounts.map(({ id, pending, reason }) => [id, [pending, reason]]))).toEqual({
-      [accounts['zoe.tiktok'] ?? 0]: [true, ''],
-      [accounts['ana.tiktok'] ?? 0]: [true, ''],
-      [accounts['lia.instagram'] ?? 0]: [true, ''],
-      [accounts['lia.tiktok'] ?? 0]: [false, 'Já aquecida'],
-      [accounts['eva.tiktok'] ?? 0]: [false, 'Pausada'],
+    expect(Object.fromEntries(sessionAccounts.map(({ id, pending, warm, reason }) => [id, [pending, warm, reason]]))).toEqual({
+      [accounts['zoe.tiktok'] ?? 0]: [true, false, ''],
+      [accounts['ana.tiktok'] ?? 0]: [true, false, ''],
+      [accounts['lia.instagram'] ?? 0]: [true, false, ''],
+      [accounts['lia.tiktok'] ?? 0]: [false, true, ''],
+      [accounts['eva.tiktok'] ?? 0]: [false, false, 'Pausada'],
     })
   })
 
@@ -105,7 +105,9 @@ describe('telas', () => {
     const noon = new Date(wednesday.getFullYear(), wednesday.getMonth(), wednesday.getDate(), 12)
     const personaId = store.insertPersona('Gil', '')
     const [free, limited, warm] = ['gil', 'gil.hoje', 'gil.pronto'].map((handle) => store.insertAccount(personaId, handle)) as [number, number, number]
-    for (const hour of [9, 10]) store.insertWarmup(limited, { ...entry, startedAt: new Date().setHours(hour, 0, 0, 0) / 1000 })
+    for (const id of [limited, warm]) {
+      for (const hour of [9, 10]) store.insertWarmup(id, { ...entry, startedAt: new Date().setHours(hour, 0, 0, 0) / 1000 })
+    }
     store.setMarkedWarm(warm, daysAgo(0))
     const settings = { days: [0, 1, 2, 3, 4, 5, 6], ids: [free, limited, warm], agent: 'codex', minutes: 10, maxMinutes: null, prompt: 'Receitas' } as const
     const id = store.saveSchedule(null, { ...settings, days: [...settings.days], ids: [...settings.ids], times: ['20:00', '09:00'] })

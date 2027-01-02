@@ -135,6 +135,15 @@ it('respeita o limite diário e contas pausadas', async () => {
   await expect(startBatch([ids[1]!], 12, 'teste')).rejects.toThrow('Pausada')
 })
 
+it('aceita rodar de novo uma conta já aquecida', async () => {
+  const id = store.insertAccount(store.insertPersona('Isa', ''), 'isa')
+  store.setMarkedWarm(id, Date.now() / 1000)
+  await startBatch([id], 3, 'teste')
+  await finished()
+  expect(latestBatch()?.jobs.map((j) => j.status)).toEqual(['done'])
+  expect(store.listWarmupSessions().filter((s) => s.accountId === id)).toHaveLength(1)
+})
+
 it('sorteia uma vez por conta e registra os dois extremos do intervalo', async () => {
   const accounts = ['ana', 'duda'].map((handle) => store.insertAccount(store.insertPersona(handle, ''), handle))
   const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.999999)

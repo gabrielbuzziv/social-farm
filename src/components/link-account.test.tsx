@@ -58,8 +58,8 @@ describe('ligar conta', () => {
     const instagram = store.findAccountByHandle('ana', 'instagram')
     expect(instagram?.personaId).toBe(personaId)
     expect(todayScreen().sessionAccounts).toMatchObject([
-      { id: tiktok, platform: 'tiktok', handle: 'ana', reason: 'Já aquecida', pending: false },
-      { id: instagram?.id, platform: 'instagram', handle: 'ana', reason: '', pending: true },
+      { id: tiktok, platform: 'tiktok', handle: 'ana', reason: '', pending: false, warm: true },
+      { id: instagram?.id, platform: 'instagram', handle: 'ana', reason: '', pending: true, warm: false },
     ])
     expect(panelScreen()).toMatchObject({ navigation: { pendingToday: 1 }, staleAccountIds: [tiktok] })
     expect(() => store.insertAccount(personaId, 'ana', 'instagram')).toThrow()

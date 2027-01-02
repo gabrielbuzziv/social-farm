@@ -83,11 +83,9 @@ export const phoneAccount = ({ account, persona, device, sessions, assessment }:
       ? 'Pausada'
       : assessment.state === 'warning' || alert
         ? 'Aviso recente'
-        : assessment.state === 'warm'
-          ? 'Já aquecida'
-          : today >= DAILY_SESSIONS
-            ? DAILY_LIMIT
-            : device ? '' : 'Sem aparelho'
+        : today >= DAILY_SESSIONS
+          ? DAILY_LIMIT
+          : device ? '' : 'Sem aparelho'
   return { id: account.id, platform: account.platform, handle: account.handle, reason, today, device }
 }
 
