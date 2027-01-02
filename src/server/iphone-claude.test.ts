@@ -24,6 +24,7 @@ beforeAll(() => {
   writeFileSync(path.join(dir, 'iph'), '#!/bin/sh\necho \'{"apps":[]}\'\n', { mode: 0o700 })
   // Só o Claude está conectado neste Mac de teste.
   writeFileSync(path.join(dir, 'codex'), '#!/bin/sh\nexit 1\n', { mode: 0o700 })
+  writeFileSync(path.join(dir, 'grok'), '#!/bin/sh\nexit 1\n', { mode: 0o700 })
   writeFileSync(path.join(dir, 'claude'), String.raw`#!/usr/bin/env node
 const fs = require('node:fs')
 if (process.argv[2] === 'auth') process.exit(0)
@@ -58,7 +59,7 @@ it('informa ao painel quais IAs estão prontas e recusa a que falta', async () =
   const response = await app.request('http://127.0.0.1:4477/api/iphone?check=1', { headers: { host: '127.0.0.1:4477' } })
   expect(await response.json()).toEqual({
     batch: null,
-    agents: { codex: 'O GPT não está pronto neste Mac. Rode pnpm configurar gpt na pasta do projeto.', claude: '' },
+    agents: { codex: 'O GPT não está pronto neste Mac. Rode pnpm configurar gpt na pasta do projeto.', claude: '', grok: 'O Grok não está pronto neste Mac. Rode pnpm configurar grok na pasta do projeto.' },
   })
   await expect(startBatch([account('sem.gpt')], 3, 'teste')).rejects.toThrow('O GPT não está pronto')
 })

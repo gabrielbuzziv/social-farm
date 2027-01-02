@@ -18,7 +18,7 @@
 
 Na Social Farm, uma **persona** reúne os perfis de um criador. A Lia tem um único cadastro, mesmo que publique nas duas redes.
 
-- Em **Hoje**, você vê quais contas falta aquecer. Registre o tempo de uso ou inicie uma sessão com o GPT ou o Claude no iPhone ou no Android.
+- Em **Hoje**, você vê quais contas falta aquecer. Registre o tempo de uso ou inicie uma sessão com o GPT, o Claude ou o Grok no iPhone ou no Android.
 - Em **Contas**, você liga os perfis de cada persona e confere em que ponto do aquecimento cada um está.
 - Em **Agenda**, você vê a semana de cada conta e marca os dias e horários em que o aquecimento começa sozinho. Agendar postagens por ali chega em breve.
 - Em **Desempenho**, você acompanha os seguidores e os vídeos de perfis públicos do TikTok.
@@ -111,11 +111,11 @@ No exemplo, a Lia usou o Instagram hoje por **12 minutos**, e a conta foi para *
 
 ## Sessões no celular
 
-Para automatizar o aquecimento, você precisa de uma conta no GPT, usado pelo [Codex](https://github.com/openai/codex), ou no Claude, usado pelo [Claude Code](https://code.claude.com/docs), e de um celular em português: um iPhone com **iOS 27 ou mais recente** ou um Android. Deixe as contas conectadas nos aplicativos que vai usar.
+Para automatizar o aquecimento, você precisa de uma conta no GPT, usado pelo [Codex](https://github.com/openai/codex), no Claude, usado pelo [Claude Code](https://code.claude.com/docs), ou no Grok, usado pelo [Grok Build](https://docs.grok.com/build/overview), e de um celular em português: um iPhone com **iOS 27 ou mais recente** ou um Android. Deixe as contas conectadas nos aplicativos que vai usar.
 
 A IA escolhida pode assistir a vídeos e curtir até cinco por conta. **Comentários exigem sua aprovação** em até 45 segundos. Sem resposta, a sugestão expira.
 
-> TikTok e Instagram podem restringir contas que usam automação. Leia as regras de cada rede. Durante a sessão, a IA escolhida envia à OpenAI (GPT) ou à Anthropic (Claude) o perfil da persona, as instruções e as leituras e capturas de tela do aplicativo.
+> TikTok e Instagram podem restringir contas que usam automação. Leia as regras de cada rede. Durante a sessão, a IA escolhida envia à OpenAI (GPT), à Anthropic (Claude) ou à xAI (Grok) o perfil da persona, as instruções e as leituras e capturas de tela do aplicativo.
 
 Conecte o celular por cabo, desbloqueie a tela e abra outra aba do Terminal. O assistente pergunta qual celular você vai usar.
 
@@ -124,14 +124,14 @@ cd ~/social-farm
 pnpm configurar
 ```
 
-1. Escolha **GPT** ou **Claude**. Confirme a instalação do que estiver faltando: a IA e, conforme o celular, o [iPhone CLI](https://github.com/HyunSeob/iphone-cli) ou o [adb](https://developer.android.com/tools/adb?hl=pt-br). Entre na sua conta da IA quando o navegador abrir. Para conectar a outra depois, rode `pnpm configurar gpt` ou `pnpm configurar claude`.
+1. Escolha **GPT**, **Claude** ou **Grok**. Confirme a instalação do que estiver faltando: a IA e, conforme o celular, o [iPhone CLI](https://github.com/HyunSeob/iphone-cli) ou o [adb](https://developer.android.com/tools/adb?hl=pt-br). Entre na sua conta da IA quando o navegador abrir. Para conectar a outra depois, rode `pnpm configurar gpt`, `pnpm configurar claude` ou `pnpm configurar grok`.
 2. Libere o celular:
    - **iPhone**: toque em **Confiar**, digite o código e ative o **Modo de Desenvolvedor**.
    - **Android**: em **Configurações → Sobre o telefone**, toque 7 vezes em **Número da versão**. Depois ative a **Depuração USB** em **Opções do desenvolvedor** e toque em **Permitir**.
 3. Se o assistente parar, siga a instrução na tela e repita `pnpm configurar` até aparecer **Tudo pronto**.
 4. No painel, abra **Aparelhos**. Clique em **Adicionar** no celular conectado e marque as contas que rodam nele. O iPhone já vem cadastrado.
 5. Abra **Hoje** e clique em **Aquecer contas**. O botão mostra quantas faltam, e elas já vêm marcadas. Para ficar só com as de um aparelho, clique em **Usar só este**.
-6. Escolha **GPT** ou **Claude** em **Quem conduz a sessão** e ajuste **Minutos por conta**. Para mudar o tema, clique em **Editar**, ao lado de **Prompt de conteúdo**.
+6. Escolha **GPT**, **Claude** ou **Grok** em **Quem conduz a sessão** e ajuste **Minutos por conta**. Para mudar o tema, clique em **Editar**, ao lado de **Prompt de conteúdo**.
 7. Clique em **Aquecer 1 conta**. Deixe o celular desbloqueado e acompanhe a sessão em **Hoje**.
 
 <details>
@@ -217,7 +217,7 @@ Abra **Contas** e escolha o aparelho na linha da conta. Para mudar várias de um
 
 ## Privacidade
 
-O painel só aceita conexões deste Mac. Ele não pede nem guarda senhas das redes ou credenciais do GPT e do Claude.
+O painel só aceita conexões deste Mac. Ele não pede nem guarda senhas das redes ou credenciais do GPT, do Claude e do Grok. O login do Grok usado nas sessões fica com o próprio Grok, em `~/.social-farm/grok`.
 
 Fora das [sessões no celular](#sessões-no-celular), a Farm acessa o TikTok para ler perfis públicos e o GitHub para procurar atualizações do painel, baixar o leitor de vídeos e atualizá-lo a cada 14 dias.
 

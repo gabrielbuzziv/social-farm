@@ -115,7 +115,7 @@ const REPORT_TOOL = 'StructuredOutput'
  * Traduz as linhas de `claude -p --output-format stream-json`.
  * A chamada da ferramenta e a resposta chegam em linhas separadas e viram uma só no log.
  */
-export const claudeLogReader = (): ((event: ClaudeEvent, at: number) => AgentLogEntry[]) => {
+export const claudeLogReader = (name = 'Claude'): ((event: ClaudeEvent, at: number) => AgentLogEntry[]) => {
   const calls = new Map<string, ClaudeBlock>()
 
   const blockEntry = (block: ClaudeBlock): Omit<AgentLogEntry, 'at'> | null => {
@@ -138,7 +138,7 @@ export const claudeLogReader = (): ((event: ClaudeEvent, at: number) => AgentLog
   return ({ type, message, is_error, result, errors }, at) => {
     if (type === 'result') {
       if (!is_error) return []
-      return [{ at, kind: 'error', text: shorten(result || errors?.join(' ') || 'Falha no Claude.') }]
+      return [{ at, kind: 'error', text: shorten(result || errors?.join(' ') || `Falha no ${name}.`) }]
     }
     // Uma falha do serviço também vem como fala; o resultado já a registra.
     if ((type !== 'assistant' && type !== 'user') || message?.model === '<synthetic>' || !Array.isArray(message?.content)) return []
@@ -146,5 +146,47 @@ export const claudeLogReader = (): ((event: ClaudeEvent, at: number) => AgentLog
       .filter((entry) => entry !== null)
       .filter(({ text }) => text !== '')
       .map(({ kind, text }) => ({ at, kind, text: shorten(text) }))
+  }
+}
+
+interface GrokCall {
+  tool_name?: string
+  tool_input?: object
+}
+
+/** O Grok embrulha a resposta da ponte em `{"output":{"OkayOutput":"..."}}`, ou `Error`, e manda a captura como endereço `data:` ou avisa que ela vai em separado. */
+const grokContent = (content: ClaudeBlock['content']): ClaudeBlock['content'] => {
+  if (typeof content !== 'string') return content
+  const value = readJson(content)
+  if (typeof value !== 'object' || value === null || !('output' in value)) return content
+  const [text]: unknown[] = Object.values(value.output ?? {})
+  if (typeof text !== 'string') return content
+  return /^(?:data:image\/|\[image content )/.test(text) ? [{ type: 'image' }] : text
+}
+
+/** O Grok chama a ponte por `use_tool`, com o nome `ugc__ler` dentro. */
+const grokBlock = (block: ClaudeBlock): ClaudeBlock => {
+  if (block.type === 'tool_result') return { ...block, content: grokContent(block.content) }
+  if (block.type !== 'tool_use' || block.name !== 'use_tool') return block
+  const { tool_name: name = block.name, tool_input: input }: GrokCall = block.input ?? {}
+  return { ...block, name: name.replace(/^ugc__/, ''), input }
+}
+
+/** O erro do serviço vem como um JSON depois de `Internal error:`; só a primeira linha da mensagem interessa. */
+const grokError = (text: string): string => {
+  const value = readJson(text.replace(/^Internal error:\s*/, ''))
+  const message = typeof value === 'object' && value !== null && 'message' in value ? String(value.message) : text
+  return message.split('\n')[0] ?? message
+}
+
+/** Traduz as linhas de `grok --output-format streaming-messages-json`, quase iguais às do Claude. */
+export const grokLogReader = (): ((event: ClaudeEvent, at: number) => AgentLogEntry[]) => {
+  const read = claudeLogReader('Grok')
+  return (event, at) => {
+    const { message, errors } = event
+    const content = Array.isArray(message?.content) ? message.content.map(grokBlock) : message?.content
+    return read({ ...event, message: message && { ...message, content }, errors: errors?.map(grokError) }, at)
+      // Com o formato do relatório exigido, ele preenche um relatório vazio antes de cada chamada. A busca só lista as ferramentas da ponte.
+      .filter(({ kind, text }) => kind === 'error' || (text !== 'Relatório: ' && !text.startsWith('search_tool(')))
   }
 }

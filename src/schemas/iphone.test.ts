@@ -16,7 +16,7 @@ describe('phoneSessionSchema', () => {
   })
   it('guarda a IA escolhida e recusa uma desconhecida', () => {
     expect(phoneSessionSchema.parse({ ...session, agent: 'claude' }).agent).toBe('claude')
-    expect(messages({ agent: 'outra' })).toEqual(['Escolha GPT ou Claude.'])
+    expect(messages({ agent: 'outra' })).toEqual(['Escolha GPT, Claude ou Grok.'])
   })
   it.each(['', 0, -1, true, null, [3], 'abc', Infinity])('recusa duração inválida %o', (minutes) => {
     expect(phoneSessionSchema.safeParse({ ...session, minutes }).success).toBe(false)

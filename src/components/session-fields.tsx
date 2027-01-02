@@ -179,7 +179,7 @@ const connectionLabel = (agent: AgentId, problem: string | undefined): string =>
 }
 
 /** Quando o próprio painel falha, nenhuma IA pode ser usada. */
-const everyAgent = (problem: string): AgentProblems => ({ codex: problem, claude: problem })
+const everyAgent = (problem: string): AgentProblems => ({ codex: problem, claude: problem, grok: problem })
 
 /** O que falta para usar cada IA, conferido quando a janela abre. Nulo até a resposta chegar. */
 export const useAgentProblems = (): AgentProblems | null => {

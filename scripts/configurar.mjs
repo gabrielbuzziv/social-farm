@@ -9,19 +9,21 @@ const { agentDrivers } = await import('../src/server/iphone-agents.ts')
 const { agentIds, agents } = await import('../src/lib/agent.ts')
 const { listDevices } = await import('../src/server/store.ts')
 
-// Uma das duas basta. `pnpm configurar claude` ou `pnpm configurar gpt` prepara a escolhida.
+// Uma delas basta. `pnpm configurar claude`, `gpt` ou `grok` prepara a escolhida.
 const agentSetups = {
   codex: { cli: 'Codex CLI', install: 'npm install -g @openai/codex', login: 'codex login' },
   claude: { cli: 'Claude Code', install: 'curl -fsSL https://claude.ai/install.sh | bash', login: 'claude auth login' },
+  // O painel usa um login do Grok separado do pessoal.
+  grok: { cli: 'Grok Build', install: 'curl -fsSL https://x.ai/cli/install.sh | bash', login: 'node scripts/grok-login.mjs' },
 }
 const IPH_INSTALL = 'curl -fsSL https://raw.githubusercontent.com/HyunSeob/iphone-cli/main/install.sh | sh'
 const ADB_INSTALL = 'brew install --cask android-platform-tools'
 const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
 
 // O mesmo PATH da fila: se funciona aqui, funciona no painel.
-const read = (command, args) => {
-  const { status, stdout } = spawnSync(command, args, { env: env(), encoding: 'utf8', timeout: 20_000 })
-  return { ok: status === 0, stdout: stdout ?? '' }
+const read = (command, args, extra = {}) => {
+  const { status, stdout, stderr } = spawnSync(command, args, { env: { ...env(), ...extra }, encoding: 'utf8', timeout: 20_000 })
+  return { ok: status === 0, stdout: stdout ?? '', stderr: stderr ?? '' }
 }
 
 const ok = (text) => console.log(`✓ ${text}`)
@@ -65,7 +67,11 @@ const androidReady = () => {
   return listed && stdout.split('\n').slice(1).some((line) => /\tdevice$/.test(line.trim()))
 }
 
-const agentReady = (id) => read(agentDrivers[id].command, agentDrivers[id].status).ok
+const agentReady = (id) => {
+  const { command, status, connected, env: own } = agentDrivers[id]
+  const { ok: finished, stdout, stderr } = read(command, status, own)
+  return finished && connected?.(stdout + stderr) !== false
+}
 
 const agentSteps = (id) => {
   const { cli, install, login } = agentSetups[id]

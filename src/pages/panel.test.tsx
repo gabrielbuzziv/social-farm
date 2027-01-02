@@ -29,7 +29,7 @@ const withoutOutsideWorld = async (address: string, init: RequestInit = {}): Pro
   if (address === '/api/sync') return Response.json({ results: [] })
   if (!address.startsWith('/api/iphone')) return panelServer(address, init)
   if (init.method === 'POST') phoneCommands(JSON.parse(String(init.body)))
-  return Response.json({ batch: null, agents: { codex: '', claude: '' } })
+  return Response.json({ batch: null, agents: { codex: '', claude: '', grok: '' } })
 }
 
 const entry = { minutes: 15, videosWatched: 0, videosPartial: 0, likes: 0, comments: 0, follows: 0, saves: 0, searches: '', notes: '', warning: '' }

@@ -23,7 +23,7 @@ const refusal = (error: string): Response => Response.json({ error }, { status: 
 let batch: PhoneBatch | null = null
 const start = vi.fn<(command: unknown) => Response>()
 const check = vi.fn<() => Response>()
-const connections = (codex: string, claude: string): Response => Response.json({ batch: null, agents: { codex, claude } })
+const connections = (codex: string, claude: string): Response => Response.json({ batch: null, agents: { codex, claude, grok: '' } })
 
 const open = async (list = accounts, selected: number[] = []): Promise<UserEvent> => {
   const user = userEvent.setup()
@@ -144,7 +144,7 @@ describe('aquecer pelo celular', () => {
 
   it('mostra o prompt da última fila resumido e só abre o campo quando a pessoa quer mudar', async () => {
     batch = { id: 'fila', created: 1, minutes: 5, prompt: 'Vídeos de leitura.', agent: 'codex', jobs: [], active: false, stopping: false }
-    check.mockImplementation(() => Response.json({ batch, agents: { codex: '', claude: '' } }))
+    check.mockImplementation(() => Response.json({ batch, agents: { codex: '', claude: '', grok: '' } }))
     const user = await open(accounts, [1])
     expect(await screen.findByText('Vídeos de leitura.')).toBeVisible()
     expect(screen.queryByRole('textbox', { name: 'Prompt de conteúdo' })).toBeNull()
@@ -255,6 +255,15 @@ describe('aquecer pelo celular', () => {
     await waitFor(() => expect(start).toHaveBeenCalledWith(expect.objectContaining({ ids: [1], agent: 'claude' })))
   })
 
+  it('envia o Grok quando ele é o escolhido', async () => {
+    const user = await open()
+    await user.click(screen.getByRole('radio', { name: 'Grok' }))
+    expect(await screen.findByText('Grok conectado')).toBeVisible()
+    await user.click(account('ana'))
+    await user.click(screen.getByRole('button', { name: 'Aquecer 1 conta' }))
+    await waitFor(() => expect(start).toHaveBeenCalledWith(expect.objectContaining({ ids: [1], agent: 'grok' })))
+  })
+
   it('já marca o Claude na primeira sessão de quem só conectou o Claude, sem impedir a troca', async () => {
     check.mockImplementation(() => connections('O GPT não está pronto.', ''))
     const user = await open()
@@ -269,7 +278,7 @@ describe('aquecer pelo celular', () => {
 
   it('repete a IA da última fila, mesmo desconectada', async () => {
     batch = { id: 'fila', created: 1, minutes: 5, prompt: 'livros', agent: 'claude', jobs: [], active: false, stopping: false }
-    check.mockImplementation(() => Response.json({ batch, agents: { codex: '', claude: 'O Claude não está pronto.' } }))
+    check.mockImplementation(() => Response.json({ batch, agents: { codex: '', claude: 'O Claude não está pronto.', grok: '' } }))
     await open()
     expect(await screen.findByText('O Claude não está pronto.')).toBeVisible()
     expect(screen.getByRole('radio', { name: 'Claude' })).toBeChecked()

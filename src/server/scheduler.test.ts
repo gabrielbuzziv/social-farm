@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AgentId } from '@/lib/agent'
 import type { PhoneBatch, PhoneJob } from '@/lib/iphone'
 import type { ScheduleSettings } from '@/lib/schedule'
 
@@ -32,7 +33,7 @@ const asleep = new Set<number>()
 const checked: string[] = []
 
 /** Grava a fila como o painel gravaria, sem abrir nenhum processo nem tocar no celular. */
-const start = async (ids: number[], minutes: number, prompt: string, maxMinutes?: number, agent: 'codex' | 'claude' = 'codex'): Promise<PhoneBatch> => {
+const start = async (ids: number[], minutes: number, prompt: string, maxMinutes?: number, agent: AgentId = 'codex'): Promise<PhoneBatch> => {
   started.push({ ids, minutes, prompt, maxMinutes, agent })
   const jobs = ids.map((accountId): PhoneJob => (
     { id: randomUUID(), accountId, platform: 'tiktok', handle: store.getAccount(accountId)!.handle, device: phone, minutes, status: 'queued', detail: '' }

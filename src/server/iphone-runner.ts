@@ -29,6 +29,7 @@ export const env = (): NodeJS.ProcessEnv => ({
     // O npm instala o Codex e o Claude Code ao lado do Node, seja qual for o gerenciador de versões.
     path.dirname(process.execPath),
     path.join(homedir(), '.local/bin'),
+    path.join(homedir(), '.grok/bin'),
     '/opt/homebrew/bin',
     '/usr/local/bin',
     // Onde o Android Studio deixa o adb.
@@ -96,19 +97,20 @@ const deviceTools: Record<DeviceSystem, { command: string; missing: string }> = 
 
 /** O que falta para usar esta IA. Vazio quando ela está pronta. */
 const agentProblem = async (agent: AgentId): Promise<string> => {
-  const { command, status } = agentDrivers[agent]
+  const { command, status, connected, env: own } = agentDrivers[agent]
   const { name, setup } = agents[agent]
+  const problem = `O ${name} não está pronto neste Mac. Rode pnpm configurar ${setup} na pasta do projeto.`
   try {
-    await run(command, status, { env: env(), timeout: 8000 })
+    const { stdout, stderr } = await run(command, status, { env: { ...env(), ...own }, timeout: 8000 })
+    return connected?.(stdout + stderr) === false ? problem : ''
   } catch {
-    return `O ${name} não está pronto neste Mac. Rode pnpm configurar ${setup} na pasta do projeto.`
+    return problem
   }
-  return ''
 }
 
 export const checkAgents = async (): Promise<AgentProblems> => {
-  const [codex, claude] = await Promise.all([agentProblem('codex'), agentProblem('claude')])
-  return { codex, claude }
+  const [codex, claude, grok] = await Promise.all([agentProblem('codex'), agentProblem('claude'), agentProblem('grok')])
+  return { codex, claude, grok }
 }
 
 /** Confere a IA escolhida e só as ferramentas dos aparelhos que a fila vai usar. */
@@ -410,12 +412,15 @@ const execute = async (batch: PhoneBatch, job: PhoneJob, about: string): Promise
   const { $schema, ...schema } = z.toJSONSchema(report.required())
   writeFileSync(path.join(cwd, 'schema.json'), JSON.stringify(schema))
   const session = new Promise<void>((resolve, reject) => {
-    const args = driver.args({
+    const agentRun = {
+      folder: cwd,
       bridge: { command: process.execPath, args: [bridge, cwd, job.handle, String(job.minutes), job.platform, job.device.system, job.device.serial ?? ''] },
       schema,
       thread,
-    })
-    const child = spawn(driver.command, args, {
+    }
+    const prompt = thread ? continuePrompt(job) : promptFor(batch, job, about)
+    driver.prepare?.(agentRun, prompt)
+    const child = spawn(driver.command, driver.args(agentRun), {
       cwd, env: { ...env(), ...driver.env }, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
     })
     if (child.pid) writeFileSync(pidFile, String(child.pid))
@@ -444,7 +449,7 @@ const execute = async (batch: PhoneBatch, job: PhoneJob, about: string): Promise
     child.stdin.on('error', (error) => {
       failure = message(error)
     })
-    child.stdin.end(thread ? continuePrompt(job) : promptFor(batch, job, about))
+    child.stdin.end(driver.prepare ? undefined : prompt)
     const timer = setInterval(() => {
       try {
         writeFileSync(path.join(cwd, 'lease'), '')

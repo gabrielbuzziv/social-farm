@@ -1,7 +1,12 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import path from 'node:path'
 import type { AgentId } from '@/lib/agent'
-import { type AgentLogEntry, type ClaudeEvent, claudeLogReader, codexLogEntry } from '@/lib/agent-log'
+import { type AgentLogEntry, type ClaudeEvent, claudeLogReader, codexLogEntry, grokLogReader } from '@/lib/agent-log'
 
 interface AgentRun {
+  /** Pasta da sessão, com o caminho inteiro. */
+  folder: string
   /** Comando que abre a ponte, a única ferramenta que a IA recebe. */
   bridge: { command: string; args: string[] }
   /** Formato do relatório final. */
@@ -25,13 +30,44 @@ interface AgentDriver {
   command: string
   /** Termina com erro se a pessoa não entrou na conta. */
   status: string[]
+  /** Para a IA que termina sem erro mesmo desconectada: confere o que `status` escreveu. */
+  connected?: (output: string) => boolean
   env: Record<string, string>
   args: (run: AgentRun) => string[]
+  /** Para a IA que não lê o prompt pela entrada padrão: grava antes os arquivos de que ela precisa. */
+  prepare?: (run: AgentRun, prompt: string) => void
   /** Uma leitura por execução: o Claude separa a chamada da ferramenta e a resposta dela. */
   reader: () => (line: string, at: number) => AgentOutput
 }
 
-/** A pasta da sessão já é a atual e tem `schema.json`. O prompt vai pela entrada padrão. */
+/** O Claude e o Grok escrevem quase as mesmas linhas. O que muda é como cada um informa que o serviço caiu. */
+const messagesReader = (log: ReturnType<typeof claudeLogReader>, isOutage: (event: ClaudeEvent) => boolean) =>
+  (line: string, at: number): AgentOutput => {
+    const event: ClaudeEvent = JSON.parse(line)
+    const entries = log(event, at)
+    const failed = event.type === 'result' && event.is_error === true
+    return {
+      thread: event.type === 'system' && event.subtype === 'init' ? event.session_id : undefined,
+      entries,
+      failure: failed ? entries[0]?.text : undefined,
+      outage: failed && isOutage(event),
+      report: event.type === 'result' ? event.structured_output : undefined,
+    }
+  }
+
+/**
+ * Pasta do Grok só do painel, com login próprio. Ele não tem opção para ignorar a configuração pessoal de `~/.grok`,
+ * e copiar o login de lá derrubaria um dos dois quando o token fosse renovado.
+ */
+const GROK_HOME = path.join(homedir(), '.social-farm', 'grok')
+/** Sem isto, o Grok gasta a sessão conferindo a imagem a cada espera. As regras de interação são as do prompt, iguais para toda IA. */
+const GROK_RULES = `O relógio corre enquanto você pensa: aja logo, sem longas análises entre uma ação e outra.
+Leia cada vídeo uma vez. Não use ver depois de cada assistir: uma captura por vídeo basta para validar a reprodução.
+Se um vídeo for longo, não espere o fim: conte em videosPartial e chame proximo.
+Isto não muda as regras de curtidas, comentários e segurança do pedido.`
+const grokPrompt = (folder: string): string => path.join(folder, 'prompt.txt')
+
+/** A pasta da sessão já é a atual e tem `schema.json`. O prompt vai pela entrada padrão, salvo para quem tem `prepare`. */
 export const agentDrivers: Record<AgentId, AgentDriver> = {
   codex: {
     command: 'codex',
@@ -84,20 +120,58 @@ export const agentDrivers: Record<AgentId, AgentDriver> = {
       '--json-schema', JSON.stringify(schema),
       ...(thread ? ['--resume', thread] : []),
     ],
-    reader: () => {
-      const log = claudeLogReader()
-      return (line, at) => {
-        const event: ClaudeEvent = JSON.parse(line)
-        const entries = log(event, at)
-        const failed = event.type === 'result' && event.is_error === true
-        return {
-          thread: event.type === 'system' && event.subtype === 'init' ? event.session_id : undefined,
-          entries,
-          failure: failed ? entries[0]?.text : undefined,
-          outage: failed && (event.api_error_status ?? 0) >= 500,
-          report: event.type === 'result' ? event.structured_output : undefined,
-        }
-      }
+    reader: () => messagesReader(claudeLogReader(), ({ api_error_status: status }) => (status ?? 0) >= 500),
+  },
+  grok: {
+    command: 'grok',
+    status: ['models'],
+    connected: (output) => !/not authenticated/i.test(output),
+    env: {
+      GROK_HOME,
+      GROK_DISABLE_AUTOUPDATER: '1',
+      GROK_MEMORY: '0',
+      // Sem os conectores da conta do Grok: a ponte é a única MCP.
+      GROK_MANAGED_MCPS_ENABLED: 'false',
+      GROK_MANAGED_MCP_GATEWAY_TOOLS_ENABLED: 'false',
+      // O padrão corta a leitura da tela em 20 mil bytes.
+      GROK_MAX_MCP_OUTPUT_BYTES: '4000000',
+      // Por padrão, ele também carrega o que é do Claude Code e do Cursor.
+      ...Object.fromEntries(['CLAUDE', 'CURSOR'].flatMap((vendor) =>
+        ['SKILLS', 'RULES', 'AGENTS', 'MCPS', 'HOOKS'].map((kind) => [`GROK_${vendor}_${kind}_ENABLED`, 'false']))),
     },
+    prepare: ({ folder, bridge }, prompt) => {
+      writeFileSync(grokPrompt(folder), prompt)
+      mkdirSync(GROK_HOME, { recursive: true })
+      // Um texto JSON também é um texto TOML válido. A ponte fica aqui porque o Grok ignora a configuração de pastas não confiáveis.
+      writeFileSync(path.join(GROK_HOME, 'config.toml'), [
+        '[skills]',
+        `ignore = ${JSON.stringify(['.agents', '.claude', '.cursor'].map((name) => path.join(homedir(), name)))}`,
+        '[mcp_servers.ugc]',
+        `command = ${JSON.stringify(bridge.command)}`,
+        `args = ${JSON.stringify(bridge.args)}`,
+        'tool_timeout_sec = 120',
+        '',
+      ].join('\n'))
+    },
+    args: ({ folder, schema, thread }) => [
+      '--prompt-file', grokPrompt(folder),
+      '--output-format', 'streaming-messages-json',
+      // Só as duas ferramentas que chamam a ponte. Uma lista vazia liberaria todas, com terminal e arquivos.
+      '--tools', 'search_tool,use_tool',
+      '--no-subagents',
+      '--no-plan',
+      '--disable-web-search',
+      '--permission-mode', 'dontAsk',
+      // Só há a ponte. Com `MCPTool(ugc__*)`, chamar `ler` no lugar de `ugc__ler` cancelaria a sessão em vez de devolver um erro.
+      '--allow', 'MCPTool',
+      // `use_tool` aceita argumentos vindos de um arquivo; sem leitura, não abre nenhum. `Read` sem o padrão bloquearia `search_tool`.
+      ...['Read(**)', 'Edit', 'Bash'].flatMap((rule) => ['--deny', rule]),
+      '--rules', GROK_RULES,
+      // O padrão dele é o alto, que chega a pensar por mais de um minuto entre dois toques.
+      '--reasoning-effort', 'low',
+      '--json-schema', JSON.stringify(schema),
+      ...(thread ? ['--resume', thread] : []),
+    ],
+    reader: () => messagesReader(grokLogReader(), ({ errors }) => /"http_status":\s*5\d\d|\(5\d\d\)/.test(errors?.join(' ') ?? '')),
   },
 }

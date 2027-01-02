@@ -2,6 +2,7 @@
 export const agents = {
   codex: { name: 'GPT', setup: 'gpt' },
   claude: { name: 'Claude', setup: 'claude' },
+  grok: { name: 'Grok', setup: 'grok' },
 } as const
 
 export type AgentId = keyof typeof agents
