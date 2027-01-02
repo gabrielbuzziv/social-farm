@@ -8,15 +8,16 @@ import { it, expect, vi } from 'vitest'
 interface TikTokProfileBridge {
   file: (name: string) => string
   call: (name: string, alvo?: string) => Promise<unknown>
-  screen: (...labels: string[]) => void
+  screen: (...labels: (string | object)[]) => void
   close: () => void
 }
 
 const profileBridge = (handle: string, minutes: number): TikTokProfileBridge => {
   const dir = mkdtempSync(path.join(tmpdir(), 'ugc-bridge-'))
   const file = (name: string): string => path.join(dir, name)
-  const screen = (...labels: string[]): string => JSON.stringify({
-    ok: true, apps: [{ name: 'TikTok' }], elements: labels.map((label) => ({ role: label.startsWith('@') ? 'text' : 'button', label })),
+  const screen = (...labels: (string | object)[]): string => JSON.stringify({
+    ok: true, apps: [{ name: 'TikTok' }],
+    elements: labels.map((label) => typeof label === 'string' ? { role: label.startsWith('@') ? 'text' : 'button', label } : label),
   })
   writeFileSync(file('profile'), screen('Mudar de conta', '@' + handle))
   writeFileSync(file('iph'), `#!/bin/sh
@@ -58,6 +59,74 @@ it('recusa permissões no TikTok e relê o perfil depois de dispensar a janela',
     expect(await call('tocar', 'Agora não')).toMatchObject({ saidas: [], segundosRestantes: null })
     expect(await call('iniciar')).toMatchObject({ segundosRestantes: 180 })
     expect(readFileSync(file('calls'), 'utf8').match(/^tap .*$/gm)).toEqual(['tap role=button label="Agora não" --no-wait'])
+  } finally {
+    close()
+  }
+})
+
+it('avisa que a lista de contas não aparece na leitura, troca pelo ponto e não deixa trocar depois de iniciar', async () => {
+  const { call, file, screen, close } = profileBridge('nina', 3)
+  const closed = (handle: string): void => screen('Editar', 'Menu', 'Mudar de conta', handle, 'Início', 'Perfil')
+  // Com a lista aberta, somem a barra do topo e as abas.
+  const open = (handle: string): void => screen('Mudar de conta', handle)
+  try {
+    closed('@nina')
+    expect(await call('ler')).not.toHaveProperty('aviso')
+    // Antes de iniciar, a conta errada pede a troca, e não o fim da sessão.
+    closed('@outra')
+    expect(await call('ler')).toMatchObject({ aviso: 'Este perfil não é o de @nina. A sessão ainda não começou, então isso não é motivo para parar: use tocar com "Mudar de conta" para abrir a lista de contas.' })
+    expect(await call('tocar', 'Mudar de conta')).toMatchObject({ aviso: expect.stringContaining('só aparece em ver') })
+    open('@outra')
+    expect(await call('ler')).toMatchObject({ aviso: expect.stringContaining('Use ver para achar nina e toque uma vez no nome, pelo ponto x,y que a imagem mostrar, em pontos inteiros e não em fração da tela.') })
+    expect(await call('tocar', '126,378')).toMatchObject({ segundosRestantes: null })
+    screen('Encontrar contatos', 'Não permitir', 'Abrir configurações')
+    expect(await call('ler')).toMatchObject({ saidas: ['Não permitir'] })
+    expect(await call('tocar', 'Abrir configurações')).toContain('permissões')
+    open('@nina')
+    expect(await call('ler')).toMatchObject({ aviso: expect.stringContaining('A conta já é @nina') })
+    expect(await call('iniciar')).toMatchObject({ segundosRestantes: 180 })
+    expect(await call('ler')).toMatchObject({ aviso: expect.stringContaining('Não troque de conta durante a sessão') })
+    expect(await call('tocar', '126,378')).toContain('Não troque de conta')
+    expect(await call('tocar', 'Mudar de conta')).not.toHaveProperty('aviso')
+    closed('@nina')
+    expect(await call('tocar', 'Mudar de conta')).toBe('Não troque de conta durante a sessão.')
+    expect(readFileSync(file('calls'), 'utf8').match(/^tap .*$/gm)).toEqual([
+      'tap Mudar de conta --no-wait', 'tap 126,378 --no-wait', 'tap Mudar de conta --no-wait',
+    ])
+  } finally {
+    close()
+  }
+})
+
+it('abre e fecha a lista pela seta do nome quando o perfil não mostra o botão Mudar de conta', async () => {
+  const { call, file, screen, close } = profileBridge('nina', 3)
+  // Com o nome em duas linhas, a seta faz parte do texto e o botão some da leitura.
+  const name = { role: 'text', label: 'Nina Organiza | Casa em Ordem \uFFFC', frame: { x: 16, y: 109, w: 253, h: 52 } }
+  const photo = 'Nina Organiza | Casa em Ordem, Foto de perfil,'
+  const closed = (handle: string): void => screen('Editar', 'Menu', name, photo, handle, 'Privado', 'Início', 'Perfil')
+  const open = (handle: string): void => screen(name, photo, handle, 'Privado')
+  const taps = (): string[] => readFileSync(file('calls'), 'utf8').match(/^tap .*$/gm) ?? []
+  try {
+    // Uma legenda do feed com o mesmo sinal não é o nome do perfil.
+    screen('feedcells', { ...name, label: 'receita de bolo \uFFFC' }, '@outra', 'Início', 'Perfil')
+    expect(await call('tocar', 'Mudar de conta')).toContain('Toque indisponível')
+    closed('@outra')
+    expect(await call('ler')).toMatchObject({ aviso: expect.stringContaining('use tocar com "Mudar de conta" para abrir a lista de contas, mesmo sem esse botão na leitura.') })
+    expect(await call('tocar', 'Mudar de conta')).toMatchObject({ aviso: expect.stringContaining('só aparece em ver') })
+    open('@outra')
+    expect(await call('ler')).toMatchObject({ aviso: expect.stringContaining('Use ver para achar nina') })
+    expect(await call('tocar', '127,530')).toMatchObject({ segundosRestantes: null })
+    open('@nina')
+    expect(await call('ler')).toMatchObject({ aviso: expect.stringContaining('A conta já é @nina') })
+    expect(await call('tocar', 'Mudar de conta')).not.toHaveProperty('aviso')
+    closed('@nina')
+    expect(await call('iniciar')).toMatchObject({ segundosRestantes: 180 })
+    expect(await call('tocar', 'Mudar de conta')).toBe('Não troque de conta durante a sessão.')
+    expect(await call('tocar', '142,135')).toBe('Não troque de conta durante a sessão.')
+    open('@nina')
+    expect(await call('tocar', '127,530')).toContain('A lista de contas está aberta')
+    expect(await call('tocar', 'Mudar de conta')).toMatchObject({ segundosRestantes: expect.any(Number) })
+    expect(taps()).toEqual(['tap 143,121 --no-wait', 'tap 127,530 --no-wait', 'tap 143,121 --no-wait', 'tap 143,121 --no-wait'])
   } finally {
     close()
   }

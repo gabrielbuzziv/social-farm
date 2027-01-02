@@ -27,6 +27,10 @@ export const onProfile = (els) => {
     els.some((e) => button(e) && /^(?:compartilhar perfil|share profile)$/i.test(label(e)))
 }
 
+// O nome do perfil aparece duas vezes: no botão do topo, que abre o seletor, e em uma aba abaixo da bio.
+export const profileName = (els, hits) => onProfile(els) && hits.length > 1
+  ? only(hits.filter((e) => button(e) && header(e) && username.test(label(e)))) : undefined
+
 // Só o cabeçalho do próprio perfil serve de prova. Menções, bios e itens do seletor não servem.
 export const matchesProfile = (els, handle) => onProfile(els) && els.some((e) => {
   if (!header(e) || e.role === 'application') return false
@@ -39,8 +43,11 @@ export const reelsTabPoint = (els) => {
   const tabs = els.filter((e) => e.role === 'tab' && e.frame && e.enabled !== false)
   const profile = only(tabs.filter((e) => /^(?:perfil|profile)$/i.test(label(e))))
   if (!profile) return
-  const target = only(tabs.filter((e) => /^reels$/i.test(label(e)) &&
-    Math.abs(e.frame.y - profile.frame.y) < profile.frame.h / 2))
+  // Em um perfil comprido, a aba Reels da grade rola até encostar na barra. Vale a que está na mesma altura de "Perfil".
+  const distance = (e) => Math.abs(e.frame.y - profile.frame.y)
+  const near = tabs.filter((e) => /^reels$/i.test(label(e)) && distance(e) < profile.frame.h / 2)
+  const closest = Math.min(...near.map(distance))
+  const target = only(near.filter((e) => distance(e) === closest))
   if (!target) return
   const { x, y, w, h } = target.frame
   return `${Math.round(x + w / 2)},${Math.round(y + h / 2)}`

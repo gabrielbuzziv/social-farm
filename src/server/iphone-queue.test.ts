@@ -27,7 +27,7 @@ const run = async (prompt: string): Promise<PhoneBatch> => {
 const phone = (reply: string): void => writeFileSync(path.join(dir, 'tela.json'), reply)
 
 beforeAll(() => {
-  writeFileSync(path.join(dir, 'iph'), `#!/bin/sh\n[ "$1" = --version ] && exit 0\ncat '${dir}/tela.json'\ngrep -q '"ok":false' '${dir}/tela.json' && exit 1\nexit 0\n`, { mode: 0o700 })
+  writeFileSync(path.join(dir, 'iph'), `#!/bin/sh\n[ "$1" = --version ] && exit 0\n[ "$1" = launch ] && [ -f '${dir}/depois.json' ] && mv '${dir}/depois.json' '${dir}/tela.json'\ncat '${dir}/tela.json'\ngrep -q '"ok":false' '${dir}/tela.json' && exit 1\nexit 0\n`, { mode: 0o700 })
   // Só a primeira conta tem o problema pedido no prompt.
   writeFileSync(path.join(dir, 'codex'), String.raw`#!/usr/bin/env node
 const fs = require('node:fs')
@@ -111,7 +111,21 @@ it('encerra a ponte que sobrou antes de tentar de novo', async () => {
   expect(() => process.kill(pid, 0)).toThrow()
 }, 20_000)
 
-it('não confunde uma leitura lenta com um iPhone desconectado', async () => {
+it('não confunde a leitura lenta do app na tela com um iPhone desconectado', async () => {
   phone('{"ok":false,"error":{"code":"ax_timeout"}}')
+  // A leitura volta quando a fila abre o app da sessão.
+  writeFileSync(path.join(dir, 'depois.json'), '{"ok":true,"apps":[]}')
   expect((await run('normal')).jobs).toMatchObject([{ status: 'done', attempt: 1 }, { status: 'done', attempt: 1 }])
+}, 20_000)
+
+it('não abre o Codex enquanto o iPhone não lê a tela', async () => {
+  phone('{"ok":true,"outcome":"pending","request_id":"1"}')
+  await startBatch(accounts(), 3, 'normal')
+  await vi.waitFor(() => expect(latestBatch()?.jobs[0]).toMatchObject({
+    status: 'retrying', maxAttempts: 4, detail: expect.stringContaining('não leu a tela'),
+  }), { timeout: 4000 })
+  expect(calls(latestBatch()!)).toBe(0)
+  phone('{"ok":true,"apps":[]}')
+  await vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 10_000 })
+  expect(latestBatch()?.jobs.map((job) => job.status)).toEqual(['done', 'done'])
 }, 20_000)

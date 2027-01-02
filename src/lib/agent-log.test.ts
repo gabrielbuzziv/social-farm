@@ -31,6 +31,9 @@ describe('log do GPT', () => {
   it('explica o tempo nulo antes de confirmar o perfil', () => {
     const result = { content: [{ type: 'text', text: JSON.stringify({ segundosRestantes: null }) }] }
     expect(codexLogEntry(tool({ tool: 'tempo', arguments: {}, result }), 5)?.text).toBe('tempo() → cronômetro não iniciado')
+    const notice = { content: [{ type: 'text', text: JSON.stringify({ segundosRestantes: null, aviso: 'A lista de contas só aparece em ver.' }) }] }
+    expect(codexLogEntry(tool({ tool: 'tocar', arguments: { alvo: 'Mudar de conta' }, result: notice }), 5)?.text)
+      .toBe('tocar(Mudar de conta) → cronômetro não iniciado · A lista de contas só aparece em ver.')
   })
 
   it('registra a falha do turno, corta textos longos e ignora o resto', () => {

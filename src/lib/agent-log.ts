@@ -45,6 +45,8 @@ interface BridgeOutput {
   tela?: [string, string | null, ...unknown[]][]
   autor?: string
   segundosRestantes?: number | null
+  /** O que a leitura não mostra, como a lista de contas aberta. */
+  aviso?: string
 }
 
 /** A ponte repete a conta e a rede em toda resposta; aqui fica só o que muda. */
@@ -52,11 +54,11 @@ const outputText = (value: unknown): string => {
   if (typeof value !== 'object' || value === null) return String(value)
   // O Codex às vezes entrega a captura embrulhada em texto.
   if ('content' in value) return 'imagem'
-  const { tela, autor, segundosRestantes }: BridgeOutput = value
-  if (segundosRestantes === null && !tela) return 'cronômetro não iniciado'
+  const { tela, autor, segundosRestantes, aviso }: BridgeOutput = value
+  if (segundosRestantes === null && !tela) return ['cronômetro não iniciado', aviso].filter(Boolean).join(' · ')
   const labels = tela?.map(([, label, value]) => label && value === 'selecionado' ? `${label} (selecionado)` : label)
     .filter(Boolean).join(' | ')
-  return [autor, typeof segundosRestantes === 'number' && `faltam ${segundosRestantes} s`, labels].filter(Boolean).join(' · ')
+  return [autor, typeof segundosRestantes === 'number' && `faltam ${segundosRestantes} s`, aviso, labels].filter(Boolean).join(' · ')
 }
 
 /** As imagens ficam de fora: cada captura tem mais de 1 MB. */

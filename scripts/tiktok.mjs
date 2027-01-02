@@ -1,11 +1,30 @@
 // Em alguns perfis o TikTok omite “Mudar de conta” da árvore de acessibilidade.
 // A outra versão tem controles de edição e a aba privada do próprio perfil.
 // No Android, só o próprio perfil tem o botão de editar. O @ fica logo acima dos contadores, sem a palavra Privado.
+// No iPhone, a lista de contas fica fora da árvore de acessibilidade e só aparece na captura.
+// Com ela aberta, o perfil continua na leitura, mas sem a barra do topo e sem as abas.
+const named = (els, name) => els.find((e) => e.role === 'button' && e.label?.trim() === name)
+// Quando o nome ocupa duas linhas, a seta de Mudar de conta passa a fazer parte do texto do nome e o botão some da leitura.
+// Só o próprio perfil tem a seta. A foto ao lado repete o nome e separa esse texto de uma legenda do feed.
+const nameWithArrow = (els) => els.find((e) => {
+  const name = e.role === 'text' && e.frame && /^(.+?)\s*\uFFFC\s*$/s.exec(e.label ?? '')?.[1]
+  return name && els.some((photo) => photo.role === 'button' && photo.label?.startsWith(name + ', Foto de perfil'))
+})
+/** O controle que abre e fecha a lista de contas: o botão ou, sem ele, o nome com a seta. */
+export const switchControl = (els) => named(els, 'Mudar de conta') ?? nameWithArrow(els)
+/** Onde tocar quando o botão não está na leitura. A primeira linha do nome fica acima da lista aberta. */
+export const switchPoint = (els) => {
+  if (named(els, 'Mudar de conta')) return
+  const frame = nameWithArrow(els)?.frame
+  return frame && `${Math.round(frame.x + frame.w / 2)},${Math.round(frame.y + Math.min(frame.h / 2, 12))}`
+}
+export const accountListOpen = (els) => !!switchControl(els) && !named(els, 'Menu') && !named(els, 'Perfil')
+
 export const profile = (els, handle, android = false) => {
   const labels = els.map((e) => e.label?.trim() ?? '')
   const button = (name) => els.some((e, i) => e.role === 'button' && labels[i] === name)
   const editable = button('Editar') || button('Editar perfil')
-  const own = button('Mudar de conta') || (editable && (android || (button('Menu') && labels.includes('Privado'))))
+  const own = button('Mudar de conta') || !!nameWithArrow(els) || (editable && (android || (button('Menu') && labels.includes('Privado'))))
   const onProfile = own && !labels.includes('feedcells') && !labels.includes('Adicionar conta')
   // Abaixo dos contadores pode haver outro @ na bio ou em uma publicação.
   const counters = android ? /^(?:[\d.,]+\s*(?:mil|mi|k|m)?,?\s*)?(?:Seguindo|Seguidores|Curtidas)$/i

@@ -429,9 +429,42 @@ it('confirma o perfil com Editar e Compartilhar perfil e abre os Reels da barra 
     expect(await call('iniciar')).toBe(true)
     expect(await call('tocar', { alvo: 'Reels' })).toBe(true)
     expect(calls()).toContain('tap 125,838 --no-wait')
+    // Em um perfil comprido, a aba da grade rola até encostar na barra inferior. Vale a que está na altura de "Perfil".
+    screen([header, edit, share, { role: 'tab', label: 'Reels', frame: { x: 131, y: 800, w: 131, h: 44 } }, ...tabs.slice(1)])
+    expect(await call('tocar', { alvo: 'Reels' })).toBe(true)
+    expect(calls().match(/^tap 125,838 --no-wait$/gm)).toHaveLength(2)
+    // Duas abas na mesma altura continuam ambíguas.
+    screen([header, edit, share, { role: 'tab', label: 'Reels', frame: { x: 200, y: 813, w: 82, h: 49 } }, ...tabs.slice(1)])
+    expect(await call('tocar', { alvo: 'Reels' })).toBe(false)
     end()
     expect(await call('conferir')).toBe(true)
     expect(progress().verifiedAt).toEqual(expect.any(Number))
+  } finally {
+    close()
+  }
+})
+
+it('abre o seletor pelo nome do topo quando a aba abaixo da bio repete o nome do perfil', async () => {
+  const { call, read, screen, calls, close } = bridge('sofiaexemplo')
+  const own = (name: string): object[] => [
+    { ...button(name), frame: { x: 131, y: 29, w: 130, h: 109 } }, { role: 'tab', label: name, frame: { x: 40, y: 310, w: 53, h: 14 } },
+    button('Editar'), button('Compartilhar perfil'), { role: 'tab', label: 'Perfil', frame: { x: 295, y: 770, w: 66, h: 60 } },
+  ]
+  try {
+    screen(own('outraconta'))
+    expect(await call('iniciar')).toBe(false)
+    // Antes de iniciar, a conta errada pede a troca, e não o fim da sessão.
+    expect(await read()).toMatchObject({ aviso: 'Este perfil não é o de @sofiaexemplo. A sessão ainda não começou, então isso não é motivo para parar: toque no nome do topo para abrir o seletor de contas e escolha "@sofiaexemplo".' })
+    expect(await call('tocar', { alvo: 'outraconta' })).toBe(true)
+    expect(calls().match(/^tap .*$/gm)).toEqual(['tap role=button label="outraconta" --no-wait'])
+    // A aba sozinha não abre o seletor.
+    screen(own('outraconta').slice(1))
+    expect(await call('tocar', { alvo: 'outraconta' })).toBe(false)
+    screen(own('sofiaexemplo'))
+    expect(await read()).not.toHaveProperty('aviso')
+    expect(await call('iniciar')).toBe(true)
+    expect(await call('tocar', { alvo: 'sofiaexemplo' })).toBe(false)
+    expect(calls().match(/^tap .*$/gm)).toHaveLength(1)
   } finally {
     close()
   }

@@ -10,6 +10,10 @@ A fila aceita contas das duas redes e de vários aparelhos na ordem de seleção
 
 No TikTok, o relógio só começa quando a ponte encontra o @ da conta no cabeçalho do próprio perfil. Ela reconhece o botão **Mudar de conta** ou a combinação de **Editar**, **Menu** e **Privado**. O @ de um vídeo ou da biografia não vale como confirmação.
 
+Com mais de uma conta no mesmo iPhone, a IA troca pelo botão **Mudar de conta**. A lista de contas não entra na leitura da tela, só na captura. Por isso a ponte avisa quando a lista está aberta, e a IA escolhe a conta pelo nome que vê na imagem. Depois de iniciar, a ponte não deixa trocar de conta. Quando o nome do perfil ocupa duas linhas, o TikTok tira o botão da leitura e a seta passa a fazer parte do texto do nome: a ponte toca nesse ponto quando a IA pede **Mudar de conta**.
+
+No Instagram, o nome do perfil aparece no botão do topo e em uma aba abaixo da biografia. Quando a IA toca no nome, a ponte usa o botão do topo, que abre o seletor de contas.
+
 No Instagram, o agente abre o perfil, confere o nome de usuário e só então inicia a contagem. Ele navega pelos Reels, pode buscar temas em Explorar e confere as curtidas no próprio vídeo. Ao fim do tempo, volta ao perfil. Sem a confirmação final da conta, a sessão fica fora do histórico.
 
 Se aparecer **Apresentamos a Meta AI**, o painel tenta fechar a apresentação com um gesto para baixo, sem tocar em **Continuar** nem aceitar os termos. Se a apresentação continuar aberta, a sessão pode ser retomada depois de fechá-la. Um alerta de segurança do Instagram continua bloqueando a conta.
@@ -26,7 +30,7 @@ Se a IA não encontrar uma saída segura ou tentar três caminhos diferentes sem
 
 Quando uma sessão termina incompleta por qualquer motivo que não seja uma restrição, a fila tenta de novo após 3 segundos e, se necessário, após mais 8 segundos. O painel mostra o motivo, o horário da próxima tentativa e as falhas anteriores em **Atividade**. A espera não conta como navegação. Se a sessão já começou, a fila só tenta de novo com a conversa salva e volta a conferir o perfil antes de religar o relógio. Se as três tentativas falharem, a conta fica pendente e a fila segue para a próxima.
 
-Antes de cada tentativa, a fila confere se o aparelho responde. Sem o aparelho ou sem conexão com a IA, ela espera 3 segundos, 30 segundos e 2 minutos. Se o aparelho não voltar, a fila deixa de lado as outras contas dele e segue para as dos demais aparelhos. Sem a IA, a fila para, porque todas falhariam.
+Antes de cada tentativa, a fila confere se o aparelho responde. Se o iPhone demorar a ler a tela, a fila abre o app da sessão e lê de novo. Se a leitura continuar sem resposta, o motivo aparece como **não leu a tela**: reinicie o iPhone. Sem o aparelho ou sem conexão com a IA, ela espera 3 segundos, 30 segundos e 2 minutos. Se o aparelho não voltar, a fila deixa de lado as outras contas dele e segue para as dos demais aparelhos. Sem a IA, a fila para, porque todas falhariam.
 
 Um perfil divergente, um aviso de segurança, o limite de uso da IA ou um erro desconhecido param a fila inteira. Comunicados do app que não impedem o uso, como o de que um Reel foi compartilhado no Facebook, não contam como aviso. A opção **Retomar** ignora as contas já concluídas.
 

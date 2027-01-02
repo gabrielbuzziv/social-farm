@@ -87,8 +87,10 @@ const profile = (els) => {
     : { kind: 'profile_unconfirmed', message: `Abra o perfil de @${handle} no Instagram antes de iniciar.` }
   return { onProfile, issue }
 }
+let size
 const screen = (dismissIntro = false, recheck = false) => {
   const state = readScreen()
+  size = state.screen
   if (progress.issue?.kind === 'read_failed') {
     delete progress.issue
     save()
@@ -168,7 +170,33 @@ const exits = (els) => {
   if (instagram ? ig.isAccountPicker(els) : els.some((e) => e.label === 'Adicionar conta')) return []
   return dismissalOptions(els, tried)
 }
+// A lista de contas do TikTok no iPhone não aparece em ler. Sem aviso, a IA conclui que Mudar de conta não fez nada.
+const switcher = !instagram && !android
+const closeList = 'toque em "Mudar de conta" para fechar a lista'
+const pickAccount = () => {
+  const points = size?.width ? ` A tela mede ${Math.round(size.width)} por ${Math.round(size.height)} pontos.` : ''
+  return `Use ver para achar ${handle} e toque uma vez no nome, pelo ponto x,y que a imagem mostrar, em pontos inteiros e não em fração da tela.${points} Não toque em Adicionar conta. Se ${handle} não estiver na lista, ${closeList} e pare.`
+}
+const accountList = (els) => switcher && tiktok.accountListOpen(els)
+// Antes de iniciar, o perfil de outra conta não é motivo para parar: falta trocar de conta.
+// Sem este aviso, a IA trata a diferença como divergência e encerra, ainda mais quando o botão não está na leitura.
+const wrongAccountNotice = (els) => {
+  if (progress.started || android) return {}
+  const { onProfile, issue } = profile(els)
+  if (!onProfile || issue?.kind !== 'profile_mismatch') return {}
+  const start = `Este perfil não é o de @${handle}. A sessão ainda não começou, então isso não é motivo para parar: `
+  return { aviso: start + (instagram
+    ? `toque no nome do topo para abrir o seletor de contas e escolha "@${handle}".`
+    : `use tocar com "Mudar de conta" para abrir a lista de contas${tiktok.switchPoint(els) ? ', mesmo sem esse botão na leitura' : ''}.`) }
+}
+const accountListNotice = (els) => {
+  if (!accountList(els)) return wrongAccountNotice(els)
+  if (progress.started) return { aviso: `A lista de contas está aberta e não aparece em ler. Não troque de conta durante a sessão: ${closeList} e leia de novo.` }
+  if (!profile(els).issue) return { aviso: `A lista de contas está aberta e não aparece em ler. A conta já é @${handle}: ${closeList} e leia de novo.` }
+  return { aviso: `A lista de contas está aberta, mas não aparece em ler. ${pickAccount()}` }
+}
 const describe = (els) => ({
+  ...accountListNotice(els),
   saidas: exits(els).map((e) => e.label),
   tela: els.slice(0, 80).map((e) => {
     const value = e.value?.toString().slice(0, 100) ?? (instagram && e.selected ? 'selecionado' : null)
@@ -260,15 +288,21 @@ register(
         ? f && +point[1] >= f.x && +point[1] <= f.x + f.w && +point[2] >= f.y && +point[2] <= f.y + f.h
         : e.label === alvo || (instagram && ig.matchesAccountTarget(e, alvo))
     })
-    if (progress.started && hits.some((e) => e.label === 'Mudar de conta'))
-      throw Error('Não troque de conta durante a sessão.')
+    // Com a lista aberta, o toque em Mudar de conta só fecha a lista, e um ponto escolheria outra conta.
+    const listOpen = accountList(els)
+    const control = switcher ? tiktok.switchControl(els) : undefined
+    // Sem o botão na leitura, o nome "Mudar de conta" vale pelo ponto da seta ao lado do nome do perfil.
+    const arrow = !point && !hits.length && alvo === 'Mudar de conta' && control ? tiktok.switchPoint(els) : undefined
+    const opens = !!arrow || hits.some((e) => e.label === 'Mudar de conta' || e === control)
+    if (progress.started && (listOpen ? point : opens))
+      throw Error(listOpen ? `Não troque de conta durante a sessão. A lista de contas está aberta: ${closeList}.` : 'Não troque de conta durante a sessão.')
     const picker = instagram && ig.isAccountPicker(els)
     if (hits.some(requiresConsent)) throw Error('Não aceite termos ou permissões nem abra os ajustes. Consulte as saídas em ler.')
     if (!picker && hits.some(isDismissal)) return dismiss(els, hits)
     if (
       alvo.includes('=') ||
       (instagram && !ig.canNavigate(els, hits, handle, !!progress.started)) ||
-      (!point && !hits.length) ||
+      (!point && !hits.length && !arrow) ||
       hits.some((e) =>
         /^(curtir vídeo|vídeo curtido|seguir |publicar|enviar|compartilhar vídeo|adicionar aos favoritos|editar perfil|editar$|sair da conta)/i.test(
           e.label || '',
@@ -285,12 +319,16 @@ register(
     }
     if (instagram) watched = ''
     // Mesmo para uma coordenada, o iph deve reencontrar o botão exato se a lista se mover.
+    const name = instagram && !point && !picker && ig.profileName(els, hits)
     if (picker) tapControl(hits.find((e) => e.role === 'button'))
+    else if (name) tapControl(name)
     else if (instagram && /^reels$/i.test(alvo) && hits.length > 1) {
       const tab = ig.reelsTabPoint(els)
       if (!tab) throw Error('Não encontrei a aba Reels na barra inferior.')
       iph('tap', tab, '--no-wait')
-    } else iph('tap', alvo, '--no-wait')
+    } else iph('tap', arrow ?? alvo, '--no-wait')
+    if (switcher && !progress.started && !listOpen && alvo === 'Mudar de conta')
+      return { ...clock(), aviso: `A lista de contas só aparece em ver, nunca em ler. ${pickAccount()}` }
     return clock()
   },
 )

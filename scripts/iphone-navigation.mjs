@@ -1,5 +1,5 @@
 // O assunto da janela pode mudar. Só o botão explícito de dispensa autoriza o toque.
-const dismiss = /^(?:pular(?: esta etapa| por enquanto)?|agora não|mais tarde|talvez mais tarde|lembrar mais tarde|dispensar|não,? obrigad[ao]|skip(?: this step| for now)?|not now|maybe later|remind me later|dismiss|no,? thanks)$/i
+const dismiss = /^(?:pular(?: esta etapa| por enquanto)?|agora não|mais tarde|talvez mais tarde|lembrar mais tarde|dispensar|não permitir|não,? obrigad[ao]|skip(?: this step| for now)?|not now|maybe later|remind me later|dismiss|don['’]t allow|no,? thanks)$/i
 const consent = /^(?:aceitar|concordar|concordo|permitir|ativar|autorizar|sincronizar|continuar|(?:ir para |abrir )?(?:os )?(?:ajustes|configurações)|accept|agree|allow|enable|sync|continue|(?:go to |open )?settings)(?:\s|$|,)/i
 const label = (e) => e.label?.trim() ?? ''
 
