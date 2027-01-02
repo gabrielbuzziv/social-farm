@@ -106,7 +106,10 @@ if(resumed||handle==='julia'){
     getDb().prepare('UPDATE phone_batches SET heartbeat=? WHERE id=?').run(Date.now() - 31_000, batch.id)
     expect(latestBatch()).toMatchObject({ active: false, resumable: true, jobs: [{ status: 'stopped', detail: 'A execução parou sem aviso. Retome para continuar.' }] })
 
-    await resumeBatch(batch.id)
+    // Duas abas pedem ao mesmo tempo, e só uma pode abrir a fila.
+    const attempts = await Promise.allSettled([resumeBatch(batch.id), resumeBatch(batch.id)])
+    expect(attempts.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected'])
+    expect(attempts.find(({ status }) => status === 'rejected')).toMatchObject({ reason: { message: 'Esta fila não pode ser retomada.' } })
     expect(running(codex)).toBe(false)
     await until(({ active }) => expect(active).toBe(false))
     expect(latestBatch()!.jobs[0]!.status).toBe('done')

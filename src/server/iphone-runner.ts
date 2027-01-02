@@ -700,7 +700,10 @@ export const resumeBatch = async (id: string): Promise<void> => {
   rmSync(stopFile(batch), { force: true })
   for (const job of batch.jobs) if (job.status === 'queued') rmSync(path.join(folder(job), 'stop'), { force: true })
   const { resumable, pid, ...payload } = { ...batch, active: true, stopping: false }
-  db().prepare('UPDATE phone_batches SET active=1, heartbeat=?, payload=? WHERE id=?').run(Date.now(), JSON.stringify(payload), id)
+  // Outra aba pode ter retomado a fila enquanto os processos antigos encerravam.
+  const { changes } = db().prepare('UPDATE phone_batches SET active=1, heartbeat=?, payload=? WHERE id=? AND active=0')
+    .run(Date.now(), JSON.stringify(payload), id)
+  if (!changes) throw Error('Esta fila não pode ser retomada.')
   launch(batch)
 }
 
