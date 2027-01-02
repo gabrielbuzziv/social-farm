@@ -1,12 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { addDays, startOfDay, startOfWeek, toDay } from '@/lib/dates'
 import type { TikTokVideo } from '@/server/tiktok'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ugc-telas-'))
 process.env.UGC_DATA_DIR = dir
+// A Agenda confere os aparelhos no cabo: nada aqui chega a um celular.
+vi.mock('@/server/devices', async (original) => ({
+  ...await original<typeof import('@/server/devices')>(), connectedDevices: async () => [],
+}))
 const store = await import('@/server/store')
 const { getDb } = await import('@/server/db')
 const { accountsScreen, agendaScreen, performanceScreen, personaScreen, todayScreen } = await import('@/server/screens')
@@ -79,7 +83,7 @@ describe('telas', () => {
     store.deletePersona(personaId)
   })
 
-  it('na Agenda, junta o que foi feito e o que foi postado em cada dia da semana', () => {
+  it('na Agenda, junta o que foi feito e o que foi postado em cada dia da semana', async () => {
     const sunday = startOfWeek(addDays(today, -14))
     const ana = accounts['ana.tiktok'] ?? 0
     for (const values of [
@@ -90,7 +94,7 @@ describe('telas', () => {
     ]) store.insertWarmup(ana, { ...entry, ...values })
     store.saveVideos(ana, [video('1', daysAgo(-2, sunday)), video('2', daysAgo(-2, sunday) + 60), video('3', daysAgo(-7, sunday))], new Map(), toDay(today))
 
-    const { rows } = agendaScreen(sunday)
+    const { rows } = await agendaScreen(sunday)
     expect(rows.map(({ account }) => `${account.handle}.${account.platform}`)).toEqual(['ana.tiktok', 'lia.instagram', 'lia.tiktok', 'zoe.tiktok'])
     const days = rows[0]?.days ?? []
     expect(days.map(({ day }) => day)).toEqual(Array.from({ length: 7 }, (_, index) => toDay(addDays(sunday, index))))

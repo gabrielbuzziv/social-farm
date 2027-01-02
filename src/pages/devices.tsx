@@ -58,7 +58,7 @@ const DeviceRow = ({ device, accounts }: DeviceRowProps): ReactNode => {
         <ConfirmDialog
           trigger={<IconButton label={`Remover ${name}`}><Trash2Icon /></IconButton>}
           title={`Remover ${name}?`}
-          message="As contas dele ficam sem aparelho até você escolher outro. O histórico não muda."
+          message="As contas dele ficam sem aparelho até você escolher outro, e os agendamentos que só usam ele são excluídos. O histórico de aquecimento não muda."
           confirmLabel="Remover aparelho"
           action={() => deleteDeviceAction(id)}
         />

@@ -6,6 +6,10 @@ import { encodeArguments } from '@/lib/action-body'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ugc-servidor-'))
 process.env.UGC_DATA_DIR = dir
+// A Agenda confere os aparelhos no cabo: nada aqui chega a um celular.
+vi.mock('@/server/devices', async (original) => ({
+  ...await original<typeof import('@/server/devices')>(), connectedDevices: async () => [],
+}))
 const store = await import('@/server/store')
 const { getDb } = await import('@/server/db')
 const { mediaDir } = await import('@/server/paths')

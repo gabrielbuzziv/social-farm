@@ -2,6 +2,7 @@ import { getDb, inTransaction } from '@/server/db'
 import { nowInSeconds } from '@/lib/dates'
 import type { Device } from '@/lib/device'
 import type { Platform } from '@/lib/platform'
+import type { Schedule, ScheduleRun } from '@/lib/schedule'
 import type { TikTokProfile, TikTokVideo } from '@/server/tiktok'
 import type {
   Account, FollowerSnapshot, Persona, PersonaStatus, Photo, Video, WarmupEntry, WarmupRule, WarmupSession,
@@ -71,9 +72,14 @@ export const setDeviceSerial = (id: number, serial: string): void => {
   getDb().prepare('UPDATE devices SET serial = ? WHERE id = ?').run(serial, id)
 }
 
-/** As contas ficam sem aparelho. O histórico delas não muda. */
+/** As contas ficam sem aparelho e os agendamentos do aparelho são excluídos. O histórico de aquecimento não muda. */
+/** O agendamento que só tinha este celular vai junto. O que tem outros continua com eles. */
 export const deleteDevice = (id: number): void => {
-  getDb().prepare('DELETE FROM devices WHERE id = ?').run(id)
+  inTransaction(() => {
+    const db = getDb()
+    db.prepare('DELETE FROM devices WHERE id = ?').run(id)
+    db.exec('DELETE FROM schedules WHERE id NOT IN (SELECT schedule_id FROM schedule_devices)')
+  })
 }
 
 export const setAccountDevice = (accountId: number, deviceId: number | null): void => {
@@ -274,3 +280,175 @@ export const listVideosWithCover = (accountId: number): Set<string> =>
     all<{ id: string }>('SELECT id FROM videos WHERE account_id = ? AND cover_file IS NOT NULL', accountId)
       .map(({ id }) => id),
   )
+
+const SCHEDULE_QUERY = `
+  SELECT s.id, s.days, s.times, s.agent, s.minutes, s.max_minutes AS maxMinutes, s.late, s.notify,
+    s.stop_when_warm AS stopWhenWarm, s.enabled, s.skip_at AS skipAt, s.checked_at AS checkedAt, s.time_accounts AS timeAccounts,
+    (SELECT json_group_array(account_id) FROM (
+      SELECT account_id FROM schedule_accounts WHERE schedule_id = s.id ORDER BY position
+    )) AS accountIds,
+    (SELECT json_group_array(device_id) FROM (
+      SELECT device_id FROM schedule_devices WHERE schedule_id = s.id ORDER BY position
+    )) AS deviceIds
+  FROM schedules s
+`
+
+interface ScheduleRow extends Omit<Schedule, 'days' | 'times' | 'deviceIds' | 'accountIds' | 'timeAccounts' | 'notify' | 'stopWhenWarm' | 'enabled'> {
+  days: string
+  deviceIds: string
+  times: string
+  accountIds: string
+  timeAccounts: string
+  notify: number
+  stopWhenWarm: number
+  enabled: number
+}
+
+const toSchedule = (row: ScheduleRow): Schedule => ({
+  ...row,
+  days: row.days.split(',').map(Number),
+  times: row.times.split(','),
+  deviceIds: JSON.parse(row.deviceIds),
+  accountIds: JSON.parse(row.accountIds),
+  timeAccounts: JSON.parse(row.timeAccounts),
+  notify: row.notify === 1,
+  stopWhenWarm: row.stopWhenWarm === 1,
+  enabled: row.enabled === 1,
+})
+
+export type ScheduleSettings = Omit<Schedule, 'id' | 'enabled' | 'skipAt' | 'checkedAt'>
+
+export const listSchedules = (): Schedule[] => all<ScheduleRow>(`${SCHEDULE_QUERY} ORDER BY s.id`).map(toSchedule)
+
+export const getSchedule = (id: number): Schedule | null => {
+  const row = one<ScheduleRow>(`${SCHEDULE_QUERY} WHERE s.id = ?`, id)
+  return row && toSchedule(row)
+}
+
+const scheduleValues = (settings: ScheduleSettings): (string | number | null)[] => [
+  settings.days.join(','), settings.times.join(','), settings.agent, settings.minutes, settings.maxMinutes,
+  settings.late, Number(settings.notify), Number(settings.stopWhenWarm), JSON.stringify(settings.timeAccounts),
+]
+
+const setScheduleLists = (id: number, { deviceIds, accountIds }: ScheduleSettings): void => {
+  const db = getDb()
+  for (const [table, column, ids] of [['schedule_devices', 'device_id', deviceIds], ['schedule_accounts', 'account_id', accountIds]] as const) {
+    db.prepare(`DELETE FROM ${table} WHERE schedule_id = ?`).run(id)
+    const insert = db.prepare(`INSERT INTO ${table} (schedule_id, ${column}, position) VALUES (?, ?, ?)`)
+    for (const [position, item] of ids.entries()) insert.run(id, item, position)
+  }
+}
+
+/** Horários anteriores a este instante não contam: o agendamento vale daqui para a frente. */
+export const insertSchedule = (settings: ScheduleSettings): number =>
+  inTransaction(() => {
+    const id = Number(
+      getDb().prepare(
+        `INSERT INTO schedules (days, times, agent, minutes, max_minutes, late, notify, stop_when_warm, time_accounts, checked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(...scheduleValues(settings), nowInSeconds()).lastInsertRowid,
+    )
+    setScheduleLists(id, settings)
+    return id
+  })
+
+/** Mudar os dias, os horários ou os celulares desfaz o pedido de pular e a espera de execuções que ainda não começaram. */
+export const updateSchedule = (id: number, settings: ScheduleSettings): void => {
+  inTransaction(() => {
+    const db = getDb()
+    const timing = ({ deviceIds, days, times }: ScheduleSettings): string => JSON.stringify([deviceIds.toSorted(), days.toSorted(), times.toSorted()])
+    const before = getSchedule(id)
+    db.prepare(
+      `UPDATE schedules SET days = ?, times = ?, agent = ?, minutes = ?, max_minutes = ?, late = ?, notify = ?,
+         stop_when_warm = ?, time_accounts = ? WHERE id = ?`,
+    ).run(...scheduleValues(settings), id)
+    setScheduleLists(id, settings)
+    if (before && timing(before) === timing(settings)) return
+    db.prepare('UPDATE schedules SET skip_at = NULL, checked_at = ? WHERE id = ?').run(nowInSeconds(), id)
+    db.prepare("DELETE FROM schedule_runs WHERE schedule_id = ? AND status = 'waiting'").run(id)
+  })
+}
+
+export const deleteSchedule = (id: number): void => {
+  getDb().prepare('DELETE FROM schedules WHERE id = ?').run(id)
+}
+
+/** Ao religar, os horários que passaram com o agendamento pausado não viram execuções perdidas. */
+export const setScheduleEnabled = (id: number, enabled: boolean): void => {
+  getDb().prepare('UPDATE schedules SET enabled = ?, skip_at = NULL, checked_at = ? WHERE id = ?')
+    .run(Number(enabled), nowInSeconds(), id)
+}
+
+export const setScheduleSkip = (id: number, skipAt: number | null): void => {
+  getDb().prepare('UPDATE schedules SET skip_at = ? WHERE id = ?').run(skipAt, id)
+}
+
+export const setScheduleChecked = (id: number, checkedAt: number): void => {
+  getDb().prepare('UPDATE schedules SET checked_at = ? WHERE id = ?').run(checkedAt, id)
+}
+
+const RUN_QUERY = `
+  SELECT id, schedule_id AS scheduleId, due_at AS dueAt, status, batch_id AS batchId, total, done, detail, jobs, dismissed
+  FROM schedule_runs
+`
+
+interface RunRow extends Omit<ScheduleRun, 'jobs' | 'dismissed'> {
+  jobs: string
+  dismissed: number
+}
+
+const toRun = (row: RunRow): ScheduleRun => ({ ...row, jobs: JSON.parse(row.jobs), dismissed: row.dismissed === 1 })
+
+/** Devolve null quando o agendamento já tem uma execução nesse horário. */
+export const insertScheduleRun = (
+  scheduleId: number, dueAt: number, status: ScheduleRun['status'] = 'waiting', detail = '',
+): number | null => {
+  const { changes, lastInsertRowid } = getDb()
+    .prepare('INSERT INTO schedule_runs (schedule_id, due_at, status, detail) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING')
+    .run(scheduleId, dueAt, status, detail)
+  return changes > 0 ? Number(lastInsertRowid) : null
+}
+
+export const getScheduleRun = (id: number): ScheduleRun | null => {
+  const row = one<RunRow>(`${RUN_QUERY} WHERE id = ?`, id)
+  return row && toRun(row)
+}
+
+/** Execuções marcadas a partir de `since`, em segundos, da mais antiga para a mais nova. */
+export const listScheduleRuns = (since: number): ScheduleRun[] =>
+  all<RunRow>(`${RUN_QUERY} WHERE due_at >= ? ORDER BY due_at, id`, since).map(toRun)
+
+export const listWaitingRuns = (): ScheduleRun[] =>
+  all<RunRow>(`${RUN_QUERY} WHERE status = 'waiting' ORDER BY due_at, id`).map(toRun)
+
+/** As que ainda rodam e a da fila mais recente, que pode ter sido retomada. */
+export const listRunsOfBatches = (latestBatchId: string): ScheduleRun[] =>
+  all<RunRow>(`${RUN_QUERY} WHERE batch_id IS NOT NULL AND (status = 'running' OR batch_id = ?) ORDER BY id`, latestBatchId).map(toRun)
+
+export type RunOutcome = Pick<ScheduleRun, 'status' | 'detail'> & Partial<Pick<ScheduleRun, 'batchId' | 'total' | 'done' | 'jobs'>>
+
+export const updateScheduleRun = (id: number, { status, detail, batchId = null, total = 0, done = 0, jobs = [] }: RunOutcome): void => {
+  getDb()
+    .prepare('UPDATE schedule_runs SET status = ?, detail = ?, batch_id = coalesce(?, batch_id), total = ?, done = ?, jobs = ? WHERE id = ?')
+    .run(status, detail, batchId, total, done, JSON.stringify(jobs), id)
+}
+
+export const deleteScheduleRun = (id: number): void => {
+  getDb().prepare('DELETE FROM schedule_runs WHERE id = ?').run(id)
+}
+
+/** A execução perdida ou com falha mais recente que a pessoa ainda não dispensou. */
+export const latestScheduleAlert = (since: number): ScheduleRun | null => {
+  const row = one<RunRow>(
+    `${RUN_QUERY} WHERE due_at >= ? AND dismissed = 0 AND status IN ('missed', 'failed') ORDER BY due_at DESC, id DESC LIMIT 1`,
+    since,
+  )
+  return row && toRun(row)
+}
+
+/** Sem agendamento informado, dispensa todos os avisos. */
+export const dismissScheduleAlerts = (scheduleId: number | null = null): void => {
+  getDb()
+    .prepare("UPDATE schedule_runs SET dismissed = 1 WHERE dismissed = 0 AND status IN ('missed', 'failed') AND schedule_id = coalesce(?, schedule_id)")
+    .run(scheduleId)
+}

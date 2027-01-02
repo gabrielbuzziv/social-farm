@@ -11,6 +11,9 @@ import {
   accountsScreen, agendaScreen, devicesScreen, panelScreen, performanceScreen, personaPerformanceScreen, personaScreen, todayScreen,
 } from '@/server/screens'
 
+/** O painel chama de tempos em tempos enquanto está aberto. Veja `vite.config.ts`. */
+export { runSchedules } from '@/server/scheduler'
+
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost'])
 
 const reject = (status: number, error: string): Response => Response.json({ error }, { status })
@@ -32,7 +35,7 @@ app.use(async ({ req }, next) => {
 app.get('/api/telas/painel', () => screen(panelScreen()))
 app.get('/api/telas/hoje', () => screen(todayScreen()))
 app.get('/api/telas/contas', () => screen(accountsScreen()))
-app.get('/api/telas/agenda', (context) => screen(agendaScreen(readWeek(paramsOf(context)))))
+app.get('/api/telas/agenda', async (context) => screen(await agendaScreen(readWeek(paramsOf(context)))))
 app.get('/api/telas/desempenho', (context) => screen(performanceScreen(daysOf(context))))
 app.get('/api/telas/personas/:id', ({ req }) => screen(personaScreen(req.param('id'))))
 app.get('/api/telas/personas/:id/desempenho', (context) => screen(personaPerformanceScreen(context.req.param('id'), daysOf(context))))

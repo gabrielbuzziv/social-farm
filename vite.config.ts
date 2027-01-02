@@ -5,16 +5,23 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { type Connect, type Plugin, isRunnableDevEnvironment } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { watchSchedules } from './src/server/schedule-timer.ts'
 
 const fromRoot = (...parts: string[]): string => path.resolve(import.meta.dirname, ...parts)
 
 interface ServerModule {
   app: { fetch: (request: Request) => Response | Promise<Response> }
+  runSchedules: () => Promise<void>
 }
+
+type Load = () => Promise<ServerModule>
+
+/** Chama o agendador pelo mesmo caminho das rotas, para ele também ser recarregado quando o código muda. */
+const checkSchedules = (load: Load) => async (): Promise<void> => (await load()).runSchedules()
 
 const SERVER_PATHS = /^\/(api|media)\//
 
-const mountServer = (middlewares: Connect.Server, load: () => Promise<ServerModule>): void => {
+const mountServer = (middlewares: Connect.Server, load: Load): void => {
   const listener = getRequestListener(async (request) => {
     try {
       return await (await load()).app.fetch(request)
@@ -32,15 +39,19 @@ const mountServer = (middlewares: Connect.Server, load: () => Promise<ServerModu
 /** Roda `src/server/` no mesmo processo e na mesma porta da tela, tanto em `pnpm dev` quanto em `pnpm start`. */
 const panelServer = (): Plugin => ({
   name: 'ugc-servidor',
-  configureServer: ({ middlewares, environments: { ssr } }) => {
+  configureServer: ({ middlewares, httpServer, environments: { ssr } }) => {
     // O Vite recarrega aqui só o que mudou, então editar o servidor não exige reiniciar o painel.
-    mountServer(middlewares, () => {
+    const load: Load = () => {
       if (!isRunnableDevEnvironment(ssr)) throw new Error('O ambiente de servidor do Vite não executa módulos')
       return ssr.runner.import<ServerModule>('/src/server/app.ts')
-    })
+    }
+    mountServer(middlewares, load)
+    watchSchedules(httpServer, checkSchedules(load))
   },
-  configurePreviewServer: ({ middlewares }) => {
-    mountServer(middlewares, () => import(pathToFileURL(fromRoot('dist/server/app.js')).href))
+  configurePreviewServer: ({ middlewares, httpServer }) => {
+    const load: Load = () => import(pathToFileURL(fromRoot('dist/server/app.js')).href)
+    mountServer(middlewares, load)
+    watchSchedules(httpServer, checkSchedules(load))
   },
 })
 

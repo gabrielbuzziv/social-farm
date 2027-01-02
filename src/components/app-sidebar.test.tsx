@@ -61,6 +61,13 @@ describe('barra lateral', () => {
     expect(course).toHaveAttribute('rel', expect.stringContaining('noreferrer'))
   })
 
+  it('leva às páginas do painel e marca a atual', () => {
+    show('/agenda')
+    const pages = ['Hoje', 'Contas', 'Agenda', 'Desempenho', 'Aparelhos'].map((name) => screen.getByRole('link', { name: new RegExp(`^${name}`) }).getAttribute('href'))
+    expect(pages).toEqual(['/', '/contas', '/agenda', '/desempenho', '/aparelhos'])
+    expect(current()).toEqual(['/agenda'])
+  })
+
   it('resume a situação de cada persona', () => {
     show('/')
     expect(persona('Ana')).toHaveTextContent('Aquecendo, 4 de 7 dias')
@@ -87,14 +94,6 @@ describe('barra lateral', () => {
     expect(await screen.findByText('1 de 3')).toBeVisible()
     expect(screen.getByRole('link', { name: /^Hoje/ })).toHaveTextContent('Aquecendo, 1 de 3')
     expect(screen.queryByText(/falta/)).toBeNull()
-  })
-
-  it('já tem o lugar da agenda, marcado como em breve', () => {
-    show('/agenda')
-    const agenda = screen.getByRole('link', { name: /^Agenda/ })
-    expect(agenda).toHaveTextContent('Em breve')
-    expect(agenda).toHaveAttribute('href', '/agenda')
-    expect(current()).toEqual(['/agenda'])
   })
 
   it('abre as contas da persona', () => {

@@ -3,6 +3,7 @@ import '@/test/dom'
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import type { ReactNode } from 'react'
+import { useWatch } from 'react-hook-form'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { DialogForm, FormDialog } from '@/components/form/form-dialog'
@@ -68,5 +69,24 @@ describe('formulário em janela', () => {
     await user.click(screen.getByRole('button', { name: 'Anotar' }))
     expect(title()).toHaveValue('')
     expect(action).not.toHaveBeenCalled()
+  })
+
+  it('mostra o resumo entre os campos e os botões, fora da área que rola', async () => {
+    const Summarized = (): ReactNode => {
+      const form = useActionForm({ schema, defaultValues: { title: '' }, action, onSuccess: () => undefined })
+      const summary = <p role="status">Resumo: {useWatch({ control: form.control, name: 'title' }) || 'sem título'}</p>
+      return <DialogForm form={form} submitLabel="Salvar" summary={summary}><TextField control={form.control} name="title" label="Título" /></DialogForm>
+    }
+    const user = userEvent.setup()
+    renderAt(<FormDialog title="Nova nota" trigger={<button type="button">Anotar</button>}>{() => <Summarized />}</FormDialog>)
+    await user.click(screen.getByRole('button', { name: 'Anotar' }))
+    const summary = screen.getByRole('status')
+    expect(summary).toHaveTextContent('Resumo: sem título')
+    await user.type(title(), 'Fralda')
+    expect(summary).toHaveTextContent('Resumo: Fralda')
+    const after = (node: HTMLElement): boolean => !!(summary.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(after(title())).toBe(false)
+    expect(after(screen.getByRole('button', { name: 'Salvar' }))).toBe(true)
+    expect(title().closest('.overflow-y-auto')).not.toContainElement(summary)
   })
 })

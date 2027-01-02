@@ -234,6 +234,12 @@ export const latestBatch = (): PhoneBatch | null => {
   return batch
 }
 
+/** Uma fila qualquer, como ficou gravada. Só a mais recente pode estar ativa. */
+export const findBatch = (id: string): PhoneBatch | null => {
+  const row = db().prepare('SELECT payload FROM phone_batches WHERE id=?').get(id)
+  return row ? JSON.parse(String(row.payload)) : null
+}
+
 export const controlBatch = (id: string, action: 'stop' | 'approve' | 'skip', suggestion?: string): void => {
   const batch = latestBatch()
   if (!batch?.active || batch.id !== id || batch.stopping) throw Error('Execução indisponível.')

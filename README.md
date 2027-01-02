@@ -20,7 +20,7 @@ Na Social Farm, uma **persona** reúne os perfis de um criador. A Lia tem um ún
 
 - Em **Hoje**, você vê quais contas falta aquecer. Registre o tempo de uso ou inicie uma sessão com o GPT ou o Claude no iPhone ou no Android.
 - Em **Contas**, você liga os perfis de cada persona e confere em que ponto do aquecimento cada um está.
-- Em **Agenda**, você vê a semana de cada conta. Agendar postagens por ali chega em breve.
+- Em **Agenda**, você marca os dias e horários em que as sessões começam sozinhas e vê a semana de cada conta. Agendar postagens por ali chega em breve.
 - Em **Desempenho**, você acompanha os seguidores e os vídeos de perfis públicos do TikTok.
 - Em **Aparelhos**, você cadastra os celulares e escolhe quais contas rodam em cada um.
 
@@ -144,6 +144,17 @@ pnpm configurar
 </details>
 
 Se você selecionar várias contas, a Farm segue a ordem de seleção, uma por vez. A fila continua mesmo se você fechar a aba ou o Terminal. Para interromper, clique em **Parar fila**. Veja [como resolver falhas e retomar a sessão](docs/iphone.md) e [o que muda no Android](docs/android.md).
+
+### Agendar as sessões
+
+Em **Agenda → Novo agendamento**, escolha os dias da semana, os horários, os celulares e os perfis. Na hora marcada, a Farm abre a fila sozinha, com o mesmo roteiro de **Aquecer contas**. No campo de horário, basta digitar os números: `0930` vira `09:30`, e Enter adiciona. Na aba **Configurações** da janela ficam a IA que conduz, os minutos por conta e o que fazer quando o horário passa.
+
+- O agendamento só roda com o **painel aberto** (`pnpm start`), o **Mac acordado** e o **celular no cabo e desbloqueado**. - Só uma fila roda por vez. Se o horário chegar com outra fila em andamento ou com o Mac dormindo, a execução espera até 30 minutos, espera o quanto for ou é pulada, conforme **Se o horário passar**. O que não rodou aparece como **Perdida**, com o botão **Rodar agora**.
+- Conta pausada, com aviso recente, já aquecida ou que já fez 2 sessões no dia fica de fora daquela execução.
+- Cada horário pode rodar só alguns perfis: o botão ao lado da hora abre a lista. Sem escolha, o horário roda todos os perfis do agendamento. **Rodar agora** chama todos.
+- Com mais de um celular marcado, a fila é uma só e passa por um perfil de cada vez, na ordem em que foram marcados.
+- **Pular esta** cancela só a próxima execução. O interruptor pausa o agendamento inteiro.
+- Remover um celular em **Aparelhos** exclui os agendamentos que só tinham ele. Os que têm outros celulares continuam com eles.
 
 ## Dúvidas frequentes
 

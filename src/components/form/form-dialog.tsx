@@ -34,11 +34,13 @@ interface DialogFormProps<Values extends FieldValues> {
   submitLabel: string
   /** Para esperar algo além do preenchimento, como uma conexão. */
   disabled?: boolean
+  /** Fica sempre à vista, acima dos botões, enquanto os campos rolam. */
+  summary?: ReactNode
   children: ReactNode
 }
 
 /** Corpo que rola, erro geral e rodapé com os botões. */
-export const DialogForm = <Values extends FieldValues>({ form, submitLabel, disabled = false, children }: DialogFormProps<Values>): ReactNode => {
+export const DialogForm = <Values extends FieldValues>({ form, submitLabel, disabled = false, summary, children }: DialogFormProps<Values>): ReactNode => {
   const { errors } = useFormState({ control: form.control })
   return (
     <form onSubmit={form.onSubmit} noValidate className="grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-5">
@@ -47,6 +49,7 @@ export const DialogForm = <Values extends FieldValues>({ form, submitLabel, disa
         {children}
         <FieldError errors={[errors.root]} />
       </FieldGroup>
+      {summary}
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
         <PendingButton type="submit" pending={form.pending} disabled={disabled}>{submitLabel}</PendingButton>
