@@ -5,7 +5,8 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import type { PhoneJob } from '@/lib/iphone'
 import { deviceCommand } from '@/server/device-command'
-import { env, latestBatch } from '@/server/iphone-runner'
+import { env } from '@/server/host'
+import { latestBatch } from '@/server/iphone-runner'
 
 const run = promisify(execFile)
 const CAPTURE_TIMEOUT_MS = 8000
@@ -15,7 +16,7 @@ const capture = async (device: PhoneJob['device']): Promise<Buffer<ArrayBuffer>>
   try {
     const file = path.join(directory, 'tela.png')
     const { file: program, args } = deviceCommand(device)
-    await run(program, [...args, 'screenshot', '-o', file], { env: env(), timeout: CAPTURE_TIMEOUT_MS })
+    await run(program, [...args, 'screenshot', '-o', file], { env: env(), timeout: CAPTURE_TIMEOUT_MS, windowsHide: true })
     return await readFile(file)
   } finally {
     await rm(directory, { recursive: true, force: true })

@@ -73,7 +73,7 @@ export const PhoneStatus = ({ warmups }: PhoneStatusProps): ReactNode => {
   const { batch, active, completed, busy, error, offline, send } = usePhoneQueue()
   const [open, setOpen] = useState(false)
   const detailsId = useId()
-  const problem = offline ? `O painel não responde. ${active ? 'A fila continua rodando neste Mac.' : 'Confira se ele está aberto no terminal.'}` : error
+  const problem = offline ? `O painel não responde. ${active ? 'A fila continua rodando neste computador.' : 'Confira se ele está aberto no terminal.'}` : error
   if (!batch) return problem && <FieldError>{problem}</FieldError>
   // Quando deu tudo certo, basta uma linha. O resto fica a um clique.
   const expanded = needsAttention(batch) || open

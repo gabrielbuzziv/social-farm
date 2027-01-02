@@ -22,7 +22,7 @@ export const sessionMinutesSchema = z.preprocess(
 )
 
 export const warmupEntrySchema = z.object({
-  /** Entra como `2026-12-28T13:00`, no horário deste Mac, e sai em segundos. */
+  /** Entra como `2026-12-28T13:00`, no horário deste computador, e sai em segundos. */
   startedAt: z.string('Informe o dia e a hora.')
     .transform((value) => Math.floor(new Date(value).getTime() / 1000))
     .refine(Number.isFinite, { error: 'Informe o dia e a hora.', abort: true })

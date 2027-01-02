@@ -6,7 +6,7 @@ const bodySchema = warmupEntrySchema.and(accountReferenceSchema)
 
 const reject = (status: number, error: string): Response => Response.json({ ok: false, error }, { status })
 
-/** Porta para agentes e scripts deste Mac. Navegadores sempre mandam sec-fetch-site, então outros sites são barrados. */
+/** Porta para agentes e scripts deste computador. Navegadores sempre mandam sec-fetch-site, então outros sites são barrados. */
 export const postWarmup = async (request: Request): Promise<Response> => {
   const site = request.headers.get('sec-fetch-site')
   if (site !== null && site !== 'same-origin') return reject(403, 'Origem não permitida.')

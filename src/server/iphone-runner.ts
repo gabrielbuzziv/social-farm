@@ -1,7 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, openSync, closeSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -9,6 +8,7 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import { getDb, inTransaction } from '@/server/db'
 import { deviceCommand } from '@/server/device-command'
+import { agentCommand, commandLine, env, kill, launchDetached, retryBusy } from '@/server/host'
 import { agentDrivers } from '@/server/iphone-agents'
 import { appendLog, jobFolder } from '@/server/iphone-files'
 import { type AgentId, type AgentProblems, agents } from '@/lib/agent'
@@ -22,24 +22,11 @@ import { phoneSessionSchema } from '@/schemas/iphone'
 import { warmupEntrySchema } from '@/schemas/warmup'
 import { phoneOfflineDelays, phoneRetryDelays, type PhoneAccount, type PhoneBatch, type PhoneJob, type PhoneProgress } from '@/lib/iphone'
 
-export const env = (): NodeJS.ProcessEnv => ({
-  ...process.env,
-  PATH: [
-    process.env.PATH,
-    // O npm instala o Codex e o Claude Code ao lado do Node, seja qual for o gerenciador de versões.
-    path.dirname(process.execPath),
-    path.join(homedir(), '.local/bin'),
-    '/opt/homebrew/bin',
-    '/usr/local/bin',
-    // Onde o Android Studio deixa o adb.
-    path.join(homedir(), 'Library/Android/sdk/platform-tools'),
-  ].join(':'),
-})
 const run = promisify(execFile)
 /** Chama o controle do aparelho com o tempo limite e o PATH da fila. */
 const runDevice = (device: PhoneJob['device'], args: string[], timeout: number): Promise<{ stdout: string }> => {
   const { file, args: target } = deviceCommand(device)
-  return run(file, [...target, ...args], { env: env(), timeout, maxBuffer: 16_000_000 })
+  return run(file, [...target, ...args], { env: env(), timeout, maxBuffer: 16_000_000, windowsHide: true })
 }
 const folder = (job: PhoneJob): string => jobFolder(job.id)
 const message = (error: unknown): string => (error instanceof Error ? error.message : 'Falha na execução.')
@@ -90,18 +77,18 @@ export const phoneAccount = ({ account, persona, device, sessions, assessment }:
 }
 
 const deviceTools: Record<DeviceSystem, { command: string; missing: string }> = {
-  ios: { command: 'iph', missing: 'O iPhone CLI (iph) não está instalado neste Mac. Rode pnpm configurar iphone na pasta do projeto.' },
-  android: { command: 'adb', missing: 'O adb não está instalado neste Mac. Rode pnpm configurar android na pasta do projeto.' },
+  ios: { command: 'iph', missing: 'O iPhone CLI (iph) não está instalado neste computador. Rode pnpm configurar iphone na pasta do projeto.' },
+  android: { command: 'adb', missing: 'O adb não está instalado neste computador. Rode pnpm configurar android na pasta do projeto.' },
 }
 
 /** O que falta para usar esta IA. Vazio quando ela está pronta. */
 const agentProblem = async (agent: AgentId): Promise<string> => {
-  const { command, status } = agentDrivers[agent]
+  const [command, ...first] = agentCommand(agent)
   const { name, setup } = agents[agent]
   try {
-    await run(command, status, { env: env(), timeout: 8000 })
+    await run(command, [...first, ...agentDrivers[agent].status], { env: env(), timeout: 8000, windowsHide: true })
   } catch {
-    return `O ${name} não está pronto neste Mac. Rode pnpm configurar ${setup} na pasta do projeto.`
+    return `O ${name} não está pronto neste computador. Rode pnpm configurar ${setup} na pasta do projeto.`
   }
   return ''
 }
@@ -118,7 +105,7 @@ const checkTools = async (agent: AgentId, used: DeviceSystem[]): Promise<void> =
   for (const system of new Set(used)) {
     const { command, missing } = deviceTools[system]
     try {
-      await run(command, ['--version'], { env: env(), timeout: 5000 })
+      await run(command, ['--version'], { env: env(), timeout: 5000, windowsHide: true })
     } catch {
       throw Error(missing)
     }
@@ -134,7 +121,7 @@ const save = (batch: PhoneBatch): void => {
 
 const progress = (job: PhoneJob): PhoneProgress | undefined => {
   const file = path.join(folder(job), 'progress.json')
-  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+  return existsSync(file) ? JSON.parse(retryBusy(() => readFileSync(file, 'utf8'))) : undefined
 }
 // A ponte também usa 'stop' para bloquear o perfil errado. Só o painel interrompe a fila inteira.
 const stopFile = (batch: PhoneBatch): string => path.join(folder(batch.jobs[0]!), 'stop-batch')
@@ -163,16 +150,15 @@ const killRecorded = async (job: PhoneJob, name: `${AgentId}.pid` | 'ponte.pid')
   if (!existsSync(file)) return
   const pid = Number(readFileSync(file, 'utf8'))
   try {
-    const { stdout } = await run('ps', ['-ww', '-o', 'command=', '-p', String(pid)])
     // A pasta da conta aparece nos argumentos: garante que é o processo desta sessão.
-    if (stdout.includes(job.id)) {
+    if ((await commandLine(pid)).includes(job.id)) {
       // Só a IA é aberta por nós como líder de grupo.
-      process.kill(name === 'ponte.pid' ? pid : -pid, 'SIGKILL')
+      kill(pid, name !== 'ponte.pid')
       for (let i = 0; i < 40 && isAlive(pid); i++) await wait(50)
       if (isAlive(pid)) throw Error('O processo da sessão anterior não encerrou. Tente de novo.')
     }
   } catch (error) {
-    // O ps termina com erro quando o processo já não existe.
+    // A consulta termina com erro quando o processo já não existe.
     if (isAlive(pid)) throw error
   }
   rmSync(file, { force: true })
@@ -400,8 +386,10 @@ const execute = async (batch: PhoneBatch, job: PhoneJob, about: string): Promise
       schema,
       thread,
     })
-    const child = spawn(driver.command, args, {
-      cwd, env: { ...env(), ...driver.env }, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
+    const [command, ...first] = agentCommand(batch.agent)
+    const child = spawn(command, [...first, ...args], {
+      // Fora do Windows, o grupo próprio permite encerrar a IA e a ponte de uma vez.
+      cwd, env: { ...env(), ...driver.env }, detached: process.platform !== 'win32', windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
     })
     if (child.pid) writeFileSync(pidFile, String(child.pid))
     const deadline = Date.now() + (job.minutes + 6) * 60000
@@ -442,10 +430,12 @@ const execute = async (batch: PhoneBatch, job: PhoneJob, about: string): Promise
         }
         if (!failure) return
         writeFileSync(path.join(cwd, 'stop'), '')
-        if (child.pid) process.kill(-child.pid, 'SIGKILL')
+        if (child.pid) kill(child.pid, true)
       } catch (error) {
         failure = message(error)
-        child.kill('SIGKILL')
+        // Fora do Windows, o próprio encerramento do grupo pode ter falhado. Encerra ao menos a IA.
+        if (process.platform === 'win32' && child.pid) kill(child.pid, true)
+        else child.kill('SIGKILL')
       }
     }, 1000)
     child.on('error', (error) => {
@@ -667,16 +657,9 @@ export const runBatch = async (id: string): Promise<void> => {
   }
 }
 
-/** Abre a fila em um processo sem pai e sem terminal: fechar o painel, ou o que o abriu, não a derruba. */
 const launch = (batch: PhoneBatch): void => {
   const log = openSync(path.join(folder(batch.jobs[0]!), 'fila.log'), 'a')
-  const script = path.resolve(process.cwd(), 'scripts/iphone-worker.mjs')
-  // O shell termina logo e deixa a fila solta; o caffeinate impede o Mac de dormir enquanto ela roda.
-  const child = spawn('/bin/sh', ['-c', 'nohup caffeinate -i "$@" &', 'sh', process.execPath, script, batch.id], {
-    detached: true, env: env(), stdio: ['ignore', log, log],
-  })
-  child.on('error', (error) => console.error('A fila não abriu', error))
-  child.unref()
+  launchDetached(path.resolve(process.cwd(), 'scripts/iphone-worker.mjs'), [batch.id], log)
   closeSync(log)
 }
 

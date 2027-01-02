@@ -23,7 +23,7 @@ const { connectPanelServer } = await import('@/test/panel-server')
 connectPanelServer()
 const panelServer = fetch
 const phoneCommands = vi.fn<(command: unknown) => void>()
-/** Fica de fora só o que sairia deste Mac ou mexeria no celular: GitHub, TikTok e a fila. */
+/** Fica de fora só o que sairia deste computador ou mexeria no celular: GitHub, TikTok e a fila. */
 const withoutOutsideWorld = async (address: string, init: RequestInit = {}): Promise<Response> => {
   if (address === '/api/acoes/checkUpdateAction') return Response.json(success({ changes: [], blocked: null, error: null }))
   if (address === '/api/sync') return Response.json({ results: [] })

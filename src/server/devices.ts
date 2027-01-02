@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { ConnectedDevice, Device, DeviceSystem } from '@/lib/device'
 import { deviceCommand } from '@/server/device-command'
-import { env } from '@/server/iphone-runner'
+import { env } from '@/server/host'
 import { listDevices, setDeviceSerial } from '@/server/store'
 
 const run = promisify(execFile)
@@ -27,7 +27,7 @@ const listConnected = async (system: DeviceSystem): Promise<ConnectedDevice[]> =
   const { file, args } = deviceCommand({ system, serial: null })
   let output = ''
   try {
-    output = (await run(file, [...args, 'devices'], { env: env(), timeout: LIST_TIMEOUT_MS })).stdout
+    output = (await run(file, [...args, 'devices'], { env: env(), timeout: LIST_TIMEOUT_MS, windowsHide: true })).stdout
   } catch (error) {
     // Sem a ferramenta, não há aparelhos desse sistema. Quem só usa o outro não precisa instalar as duas.
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []

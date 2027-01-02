@@ -7,11 +7,13 @@ import path from 'node:path'
 
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000
 const RELEASE_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download'
-const ASSET = 'yt-dlp_macos.zip'
+// No macOS o zip abre mais rápido que o arquivo único. Nos outros sistemas, o download já é o programa.
+const FILE = { darwin: 'yt-dlp_macos', win32: 'yt-dlp.exe' }[process.platform] ?? 'yt-dlp_linux'
+const ASSET = process.platform === 'darwin' ? `${FILE}.zip` : FILE
 
 const binDir = path.join(import.meta.dirname, '..', 'bin')
 const installDir = path.join(binDir, 'yt-dlp')
-const executable = path.join(installDir, 'yt-dlp_macos')
+const executable = path.join(installDir, FILE)
 
 const download = async (name) => {
   const response = await fetch(`${RELEASE_URL}/${name}`, { signal: AbortSignal.timeout(120_000) })
@@ -30,12 +32,17 @@ const install = async () => {
   if (!expected || expected !== actual) throw new Error('A soma de verificação do yt-dlp não confere')
 
   mkdirSync(binDir, { recursive: true })
-  const zipPath = path.join(binDir, ASSET)
   const stagingDir = path.join(binDir, 'yt-dlp.novo')
   rmSync(stagingDir, { recursive: true, force: true })
-  writeFileSync(zipPath, archive)
-  execFileSync('/usr/bin/ditto', ['-x', '-k', zipPath, stagingDir])
-  rmSync(zipPath)
+  if (process.platform === 'darwin') {
+    const zipPath = path.join(binDir, ASSET)
+    writeFileSync(zipPath, archive)
+    execFileSync('/usr/bin/ditto', ['-x', '-k', zipPath, stagingDir])
+    rmSync(zipPath)
+  } else {
+    mkdirSync(stagingDir)
+    writeFileSync(path.join(stagingDir, FILE), archive, { mode: 0o755 })
+  }
   rmSync(installDir, { recursive: true, force: true })
   renameSync(stagingDir, installDir)
   const now = new Date()

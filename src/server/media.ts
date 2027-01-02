@@ -33,26 +33,55 @@ export const removeMedia = async (names: string[]): Promise<void> => {
 }
 
 /** O sips do macOS também lê HEIC, o formato padrão das fotos do iPhone. */
-export const savePhoto = async (photo: File): Promise<Result<string>> => {
-  ensureDataDirs()
-  const name = `foto-${randomUUID()}.jpg`
+const convertWithSips = async (content: Buffer, target: string): Promise<void> => {
   const workDir = await mkdtemp(path.join(tmpdir(), 'ugc-foto-'))
   try {
     const source = path.join(workDir, 'original')
-    await writeFile(source, Buffer.from(await photo.arrayBuffer()))
+    await writeFile(source, content)
     await run('/usr/bin/sips', [
       '--setProperty', 'format', 'jpeg',
       '--setProperty', 'formatOptions', '88',
       '--resampleHeightWidthMax', String(PHOTO_MAX_SIZE),
-      source, '--out', path.join(mediaDir, name),
+      source, '--out', target,
     ])
+  } finally {
+    await rm(workDir, { recursive: true, force: true })
+  }
+}
+
+const isHeic = (content: Buffer): boolean => /^ftyp(hei|hev|mif1|msf1)/.test(content.toString('latin1', 4, 12))
+
+/** Windows e Linux não têm o sips, e o sharp sozinho não lê o HEIC do iPhone. */
+const convertWithSharp = async (content: Buffer, target: string): Promise<void> => {
+  const { default: sharp } = await import('sharp')
+  const toJpeg = (image: Buffer) =>
+    sharp(image)
+      .rotate()
+      .resize({ width: PHOTO_MAX_SIZE, height: PHOTO_MAX_SIZE, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 88 })
+      .toFile(target)
+  if (!isHeic(content)) {
+    await toJpeg(content)
+    return
+  }
+  const { default: convertHeic } = await import('heic-convert')
+  const jpeg = await convertHeic({ buffer: content, format: 'JPEG', quality: 1 })
+  await toJpeg(Buffer.from(jpeg))
+}
+
+const convertPhoto = process.platform === 'darwin' ? convertWithSips : convertWithSharp
+
+export const savePhoto = async (photo: File): Promise<Result<string>> => {
+  ensureDataDirs()
+  const name = `foto-${randomUUID()}.jpg`
+  try {
+    await convertPhoto(Buffer.from(await photo.arrayBuffer()), path.join(mediaDir, name))
     await readMedia(name)
     return success(name)
   } catch (error) {
     console.error(`Falha ao salvar a foto ${photo.name}`, error)
     return failure(`Não consegui abrir "${photo.name}". Use uma imagem JPG, PNG, WebP ou HEIC.`)
-  } finally {
-    await rm(workDir, { recursive: true, force: true })
   }
 }
 

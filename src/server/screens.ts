@@ -162,7 +162,7 @@ export interface DeviceAccount {
 
 export interface DevicesScreen {
   devices: (Device & { accountIds: number[]; connected: boolean; problem: string | null })[]
-  /** Ligados ao Mac e ainda sem cadastro. */
+  /** Ligados ao computador e ainda sem cadastro. */
   available: ConnectedDevice[]
   accounts: DeviceAccount[]
 }

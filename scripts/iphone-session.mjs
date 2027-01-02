@@ -7,6 +7,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { systems } from '../src/lib/device.ts'
 import { platforms } from '../src/lib/platform.ts'
 import { deviceCommand } from '../src/server/device-command.ts'
+import { retryBusy } from '../src/server/host.ts'
 import { dismissalOptions, isAlert, isContent, isDismissal, requiresConsent, screenKey } from './iphone-navigation.mjs'
 import * as ig from './instagram.mjs'
 import * as tiktok from './tiktok.mjs'
@@ -32,7 +33,7 @@ if (existsSync('progress.json')) {
 const save = (message) => {
   if (message) progress.events.push({ at: Date.now(), message })
   writeFileSync('progress.tmp', JSON.stringify(progress))
-  renameSync('progress.tmp', 'progress.json')
+  retryBusy(() => renameSync('progress.tmp', 'progress.json'))
 }
 const check = () => {
   if (existsSync('lease') && Date.now() - statSync('lease').mtimeMs > 60000) throw Error('A fila foi encerrada.')
@@ -54,7 +55,7 @@ const runIph = (...args) => {
     // O iph pode levar 30 s para confirmar o gesto de fechar uma janela do Instagram.
     // No Android, digitar envolve ler a tela antes e depois.
     const timeout = args[0] === 'swipe' || (android && args[0] === 'type') ? 40_000 : 30_000
-    result = JSON.parse(execFileSync(device.file, [...device.args, ...args], { encoding: 'utf8', timeout, maxBuffer: 4e6 }))
+    result = JSON.parse(execFileSync(device.file, [...device.args, ...args], { encoding: 'utf8', timeout, maxBuffer: 4e6, windowsHide: true }))
   } catch (error) {
     if (args[0] === 'read' && error.code === 'ETIMEDOUT') readTimeout()
     if (!error.stdout) throw Error(`Falha ao chamar o ${systems[system].name}. Confira o cabo e o desbloqueio.`)
