@@ -14,7 +14,7 @@ No Instagram, o agente abre o perfil, confere o nome de usuário e só então in
 
 Se aparecer **Apresentamos a Meta AI**, o painel tenta fechar a apresentação com um gesto para baixo, sem tocar em **Continuar** nem aceitar os termos. Se a apresentação continuar aberta, a sessão pode ser retomada depois de fechá-la. Um alerta de segurança do Instagram continua bloqueando a conta.
 
-A execução usa a conta conectada no Codex CLI ou no Claude Code deste Mac e consome o limite de uso dela. A IA recebe o perfil, o prompt, as leituras e as capturas do app da sessão para analisar a tela. A ponte em `scripts/iphone-session.mjs` chama o `iph`. A ponte é a única ferramenta da IA, que não recebe terminal nem arquivos. A configuração pessoal do Codex ou do Claude Code não é carregada. O painel não solicita nem salva tokens. A fila roda em um processo separado (`scripts/iphone-worker.mjs`) e continua se você fechar a aba, o painel ou o terminal. Enquanto ela roda, o Mac não dorme sozinho.
+A execução usa a conta conectada no Codex CLI ou no Claude Code deste computador e consome o limite de uso dela. A IA recebe o perfil, o prompt, as leituras e as capturas do app da sessão para analisar a tela. A ponte em `scripts/iphone-session.mjs` chama o `iph`. A ponte é a única ferramenta da IA, que não recebe terminal nem arquivos. A configuração pessoal do Codex ou do Claude Code não é carregada. O painel não solicita nem salva tokens. A fila roda em um processo separado (`scripts/iphone-worker.mjs`) e continua se você fechar a aba, o painel ou o terminal. Enquanto ela roda, o Mac não dorme sozinho.
 
 O agente pode solicitar até cinco curtidas por conta, uma por autor. Para comentários, revise autor, legenda e texto no painel. O pedido aparece em qualquer tela dele. Sem aprovação em 45 segundos, a sugestão expira. Enquanto uma conta roda, a tela **Hoje** mostra o celular ao vivo, a etapa, o que o agente está fazendo e quantos vídeos já viu. A imagem vem de uma ou duas capturas por segundo do `iph`, só com a aba à vista, e não fica salva. **Parar fila** interrompe a execução e cancela novas tentativas sem desfazer ações já enviadas. O painel só soma sessões concluídas com perfil e tempo verificados. Os números de vídeos e curtidas vêm do relatório do agente. O histórico fica no SQLite e os arquivos de trabalho em `data/iphone/`.
 
@@ -30,11 +30,11 @@ Antes de cada tentativa, a fila confere se o aparelho responde. Sem o aparelho o
 
 Um perfil divergente, um aviso de segurança, o limite de uso da IA ou um erro desconhecido param a fila inteira. Comunicados do app que não impedem o uso, como o de que um Reel foi compartilhado no Facebook, não contam como aviso. A opção **Retomar** ignora as contas já concluídas.
 
-**Log do agente** mostra o que o agente disse e cada ferramenta que chamou. Se a fila parar antes do fim, **Retomar** continua a mesma conversa com a IA, com o relógio de onde parou, e segue para as contas que faltam. Depois de 2 horas, a conta interrompida recomeça do zero. Contas com aviso do app não são retomadas. As conversas, com as capturas de tela, ficam no histórico do Codex ou do Claude Code deste Mac. Se a fila nem começar, veja `fila.log` na pasta da primeira conta, em `data/iphone/`.
+**Log do agente** mostra o que o agente disse e cada ferramenta que chamou. Se a fila parar antes do fim, **Retomar** continua a mesma conversa com a IA, com o relógio de onde parou, e segue para as contas que faltam. Depois de 2 horas, a conta interrompida recomeça do zero. Contas com aviso do app não são retomadas. As conversas, com as capturas de tela, ficam no histórico do Codex ou do Claude Code deste computador. Se a fila nem começar, veja `fila.log` na pasta da primeira conta, em `data/iphone/`.
 
 ## Registrar por um agente ou script
 
-Use `"platform": "instagram"` para o Instagram. O valor `"tiktok"` é o padrão quando o campo é omitido. Execute o comando neste Mac com o painel aberto.
+Use `"platform": "instagram"` para o Instagram. O valor `"tiktok"` é o padrão quando o campo é omitido. Execute o comando neste computador com o painel aberto.
 
 ```bash
 curl -X POST http://127.0.0.1:4477/api/aquecimentos -H 'content-type: application/json' -d '{

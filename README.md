@@ -2,7 +2,7 @@
 
 <p align="center">
   Painel local de aquecimento para <strong>TikTok</strong> e <strong>Instagram</strong>.<br>
-  Veja no Mac quais contas já usou hoje e por quanto tempo.
+  Veja no computador quais contas já usou hoje e por quanto tempo.
 </p>
 
 <p align="center">
@@ -34,11 +34,11 @@ Por enquanto, você cria as contas e publica os vídeos nos próprios aplicativo
 
 ## Começar
 
-O painel roda no **Mac**, sem cadastro. O celular e a IA são opcionais.
+O painel roda no **Mac** ou no **Windows**, sem cadastro. O celular e a IA são opcionais. As sessões no iPhone precisam de um Mac; as do Android funcionam nos dois.
 
 ### 1. Confira o que está instalado
 
-Você precisa do **Git**, do **Node.js 24 ou mais recente** e do **pnpm**. Para conferir, pressione **⌘ + Espaço**, procure por **Terminal** e abra o aplicativo. Cole o bloco abaixo e pressione **Enter**.
+Você precisa do **Git**, do **Node.js 24 ou mais recente** e do **pnpm**. Para conferir, pressione **⌘ + Espaço**, procure por **Terminal** e abra o aplicativo. No Windows, abra o **PowerShell** pelo menu Iniciar e use-o sempre que este guia citar o Terminal. Cole o bloco abaixo e pressione **Enter**.
 
 ```bash
 git --version
@@ -49,9 +49,9 @@ pnpm --version
 <details>
 <summary><strong>Como instalo o que falta?</strong></summary>
 
-1. **Git** — se o Mac oferecer as ferramentas de desenvolvimento, clique em **Instalar**. Se a janela não aparecer e o comando estiver faltando, rode `xcode-select --install`.
-2. **Node.js** — [baixe a versão 24 ou mais recente](https://nodejs.org/pt-br/download) e siga as instruções do instalador para macOS.
-3. **pnpm** — com o Node.js instalado, execute `npm install -g pnpm` no Terminal.
+1. **Git** — se o Mac oferecer as ferramentas de desenvolvimento, clique em **Instalar**. Se a janela não aparecer e o comando estiver faltando, rode `xcode-select --install`. No Windows, [baixe o instalador](https://git-scm.com/downloads/win).
+2. **Node.js** — [baixe a versão 24 ou mais recente](https://nodejs.org/pt-br/download) e siga as instruções do instalador do seu sistema.
+3. **pnpm** — com o Node.js instalado, execute `npm install -g pnpm` no Terminal. Se o PowerShell bloquear a execução de scripts, rode `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` e tente de novo.
 
 Abra o Terminal de novo e repita os três comandos para conferir as versões.
 
@@ -59,7 +59,7 @@ Abra o Terminal de novo e repita os três comandos para conferir as versões.
 
 ### 2. Baixe o projeto e instale as dependências
 
-Execute este bloco só na primeira vez. Ele cria a pasta `~/social-farm` no seu Mac.
+Execute este bloco só na primeira vez. Ele cria a pasta `social-farm` na sua pasta de usuário.
 
 ```bash
 git clone https://github.com/gabrielbuzziv/social-farm.git ~/social-farm
@@ -73,7 +73,7 @@ pnpm install
 pnpm dev
 ```
 
-Na primeira execução, aguarde o download do [yt-dlp](https://github.com/yt-dlp/yt-dlp), que lê os vídeos do TikTok. Quando o endereço aparecer no Terminal, abra **[http://127.0.0.1:4477](http://127.0.0.1:4477)** no navegador do Mac. Na tela **Hoje**, você verá **Nova persona**.
+Na primeira execução, aguarde o download do [yt-dlp](https://github.com/yt-dlp/yt-dlp), que lê os vídeos do TikTok. Quando o endereço aparecer no Terminal, abra **[http://127.0.0.1:4477](http://127.0.0.1:4477)** no navegador do computador. Na tela **Hoje**, você verá **Nova persona**.
 
 Deixe o Terminal aberto. Para encerrar o painel, pressione **Control + C**. Nas próximas vezes, basta rodar estes dois comandos.
 
@@ -208,7 +208,7 @@ Abra **Contas** e escolha o aparelho na linha da conta. Para mudar várias de um
 
 ## Privacidade
 
-O painel só aceita conexões deste Mac. Ele não pede nem guarda senhas das redes ou credenciais do GPT e do Claude.
+O painel só aceita conexões deste computador. Ele não pede nem guarda senhas das redes ou credenciais do GPT e do Claude.
 
 Fora das [sessões no celular](#sessões-no-celular), a Farm acessa o TikTok para ler perfis públicos e o GitHub para procurar atualizações do painel, baixar o leitor de vídeos e atualizá-lo a cada 14 dias.
 

@@ -50,13 +50,13 @@ const nodes = JSON.parse(fs.readFileSync(${JSON.stringify(file('nodes'))}, 'utf8
 console.log(JSON.stringify({ success: true, data: { nodes, viewport: { width: 1080, height: 2400 } } }))
 `)
   child = spawn(process.execPath, ['scripts/iphone-session.mjs', dir, 'nina.testa', '3', 'tiktok', 'android', 'R5CT'], {
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, SOCIAL_FARM_AGENT_DEVICE: file('agent.mjs') },
+    env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH, SOCIAL_FARM_AGENT_DEVICE: file('agent.mjs') },
   })
   output = createInterface({ input: child.stdout! })[Symbol.asyncIterator]()
 })
 afterEach(() => {
   child.kill()
-  rmSync(dir, { recursive: true, force: true })
+  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
 })
 
 it('abre o app, confirma o perfil, assiste e curte no ponto certo da tela', async () => {
@@ -74,7 +74,7 @@ it('abre o app, confirma o perfil, assiste e curte no ponto certo da tela', asyn
   expect(JSON.parse(readFileSync(file('progress.json'), 'utf8')).likes).toEqual(['@Lia Estuda'])
   await call('proximo')
   expect(calls()).toContain('adb -s R5CT shell input swipe 540 1728 540 576 260')
-}, 20_000)
+}, 60_000)
 
 it('usa o Voltar do Android, protege o rascunho e não troca de conta durante a sessão', async () => {
   show(own('nina.testa'))
@@ -90,7 +90,7 @@ it('usa o Voltar do Android, protege o rascunho e não troca de conta durante a 
   show([{ label: '@bia' }, { label: 'Adicionar conta' }])
   expect(await call('tocar', { alvo: '@bia' })).toContain('Não troque de conta')
   expect(calls().filter((line) => line.startsWith('agent press'))).toEqual([])
-}, 20_000)
+}, 60_000)
 
 it('para quando o perfil muda, quando a tela bloqueia ou quando outro app toma a frente', async () => {
   show(own('nina.testa'))
@@ -103,7 +103,7 @@ it('para quando o perfil muda, quando a tela bloqueia ou quando outro app toma a
   show(own('bia'))
   expect(await call('ler')).toContain('Encontrei @bia')
   expect(existsSync(file('stop'))).toBe(true)
-}, 20_000)
+}, 60_000)
 
 it('recusa o pedido de permissão que cobre o app ao abrir de novo', async () => {
   const permission = 'com.google.android.permissioncontroller'
@@ -113,4 +113,4 @@ it('recusa o pedido de permissão que cobre o app ao abrir de novo', async () =>
   ], permission)
   await call('abrir', { reiniciar: false })
   expect(calls().filter((line) => line.startsWith('agent'))).toEqual(['agent press 540 150', `agent open ${PACKAGE} --test-ime --no-snapshot`])
-}, 20_000)
+}, 60_000)

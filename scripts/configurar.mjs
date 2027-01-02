@@ -1,27 +1,44 @@
-// Confere o que o painel precisa neste Mac e ajuda a instalar o que falta.
+// Confere o que o painel precisa neste computador e ajuda a instalar o que falta.
 // No terminal, pergunta antes de cada passo. Sem terminal (um agente, por exemplo), só mostra o que fazer.
 import './alias.mjs'
 import { spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline/promises'
 
-const { env, latestBatch } = await import('../src/server/iphone-runner.ts')
+const { latestBatch } = await import('../src/server/iphone-runner.ts')
+const { agentCommand, env } = await import('../src/server/host.ts')
 const { agentDrivers } = await import('../src/server/iphone-agents.ts')
 const { agentIds, agents } = await import('../src/lib/agent.ts')
 const { listDevices } = await import('../src/server/store.ts')
 
+const mac = process.platform === 'darwin'
+const windows = process.platform === 'win32'
+
 // Uma das duas basta. `pnpm configurar claude` ou `pnpm configurar gpt` prepara a escolhida.
 const agentSetups = {
   codex: { cli: 'Codex CLI', install: 'npm install -g @openai/codex', login: 'codex login' },
-  claude: { cli: 'Claude Code', install: 'curl -fsSL https://claude.ai/install.sh | bash', login: 'claude auth login' },
+  claude: {
+    cli: 'Claude Code',
+    install: windows
+      ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"'
+      : 'curl -fsSL https://claude.ai/install.sh | bash',
+    login: 'claude auth login',
+  },
 }
 const IPH_INSTALL = 'curl -fsSL https://raw.githubusercontent.com/HyunSeob/iphone-cli/main/install.sh | sh'
-const ADB_INSTALL = 'brew install --cask android-platform-tools'
+const ADB_INSTALL = {
+  darwin: 'brew install --cask android-platform-tools',
+  win32: 'winget install --id Google.PlatformTools --exact',
+}[process.platform] ?? 'sudo apt install adb'
 const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
 
 // O mesmo PATH da fila: se funciona aqui, funciona no painel.
 const read = (command, args) => {
-  const { status, stdout } = spawnSync(command, args, { env: env(), encoding: 'utf8', timeout: 20_000 })
+  const { status, stdout } = spawnSync(command, args, { env: env(), encoding: 'utf8', timeout: 20_000, windowsHide: true })
   return { ok: status === 0, stdout: stdout ?? '' }
+}
+const readAgent = (id, args) => {
+  const [file, ...first] = agentCommand(id)
+  return read(file, [...first, ...args])
 }
 
 const ok = (text) => console.log(`✓ ${text}`)
@@ -45,12 +62,12 @@ const ensure = async ({ check, ready, problem, command, question }) => {
   }
   missing(problem, command)
   if (!interactive || !(await confirm(question))) return false
-  spawnSync('/bin/sh', ['-c', command], { env: env(), stdio: 'inherit' })
+  spawnSync(command, { env: env(), stdio: 'inherit', shell: true })
   if (check()) {
     ok(ready)
     return true
   }
-  console.log(`✗ Ainda não deu certo. Confira a mensagem acima e rode "pnpm configurar" de novo.`)
+  console.log(`✗ Ainda não deu certo. Confira a mensagem acima${windows ? ', abra outro PowerShell' : ''} e rode "pnpm configurar" de novo.`)
   return false
 }
 
@@ -65,13 +82,13 @@ const androidReady = () => {
   return listed && stdout.split('\n').slice(1).some((line) => /\tdevice$/.test(line.trim()))
 }
 
-const agentReady = (id) => read(agentDrivers[id].command, agentDrivers[id].status).ok
+const agentReady = (id) => readAgent(id, agentDrivers[id].status).ok
 
 const agentSteps = (id) => {
   const { cli, install, login } = agentSetups[id]
   return [
     {
-      check: () => read(agentDrivers[id].command, ['--version']).ok,
+      check: () => readAgent(id, ['--version']).ok,
       ready: `${cli} instalado`,
       problem: `O ${cli} não está instalado.`,
       command: install,
@@ -135,7 +152,7 @@ const androidSteps = [
     ready: 'adb instalado',
     problem: 'O adb, que conversa com o Android, não está instalado.',
     command: ADB_INSTALL,
-    question: 'Instalar agora pelo Homebrew?',
+    question: 'Instalar agora?',
   },
   {
     check: androidReady,
@@ -164,16 +181,13 @@ const readRequest = () => {
 
 /** Sem pedido no comando: a pessoa escolhe na hora ou, sem terminal, valem os aparelhos que já estão no painel. */
 const chooseSystems = async () => {
+  if (!mac) return ['android']
   if (!interactive) return [...new Set(listDevices().map(({ system }) => system === 'ios' ? 'iphone' : 'android'))]
   const answer = await ask('Qual celular você vai usar? 1 iPhone, 2 Android, 3 os dois [1]')
   return { 2: ['android'], 3: ['iphone', 'android'] }[answer] ?? ['iphone']
 }
 
 const main = async () => {
-  if (process.platform !== 'darwin') {
-    console.log('✗ O painel só funciona no macOS.')
-    return false
-  }
   // O preparo do aparelho envia gestos e atrapalharia uma sessão em andamento.
   if (latestBatch()?.active) {
     console.log('✗ Há uma fila rodando no celular. Espere terminar ou pare a fila no painel.')
@@ -181,6 +195,10 @@ const main = async () => {
   }
   const asked = readRequest()
   if (!asked) return false
+  if (!mac && asked.systems.includes('iphone')) {
+    console.log('✗ As sessões no iPhone precisam de um Mac. Neste computador, use "pnpm configurar android".')
+    return false
+  }
   if (!(await ensureAgents(asked.agents))) return false
   const systems = asked.systems.length > 0 ? asked.systems : await chooseSystems()
   return ensureAll(systems.flatMap((system) => phoneSteps[system]))

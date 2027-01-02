@@ -12,7 +12,7 @@ export interface UpdateChange {
 }
 
 export interface UpdateStatus {
-  /** O que já entrou na main do GitHub e ainda falta neste Mac, do mais novo para o mais antigo. */
+  /** O que já entrou na main do GitHub e ainda falta neste computador, do mais novo para o mais antigo. */
   changes: UpdateChange[]
   /** Por que não dá para atualizar agora. */
   blocked: string | null
@@ -81,10 +81,10 @@ const findBlock = async (root: string): Promise<string | null> => {
   if (latestBatch()?.active) return 'Há uma sessão em andamento no celular. Espere terminar ou pare a fila.'
   const branch = await git(root, 'branch', '--show-current')
   if (branch !== 'main') return `O projeto está ${branch ? `na branch ${branch}` : 'fora de uma branch'}. Volte para a main para atualizar.`
-  if (await git(root, 'rev-list', '--count', `${TARGET}..HEAD`) !== '0') return 'Este Mac tem commits que não estão no GitHub. Atualize pelo Terminal.'
+  if (await git(root, 'rev-list', '--count', `${TARGET}..HEAD`) !== '0') return 'Este computador tem commits que não estão no GitHub. Atualize pelo Terminal.'
   const [mine, incoming] = await Promise.all([changedFiles(root, 'HEAD'), changedFiles(root, 'HEAD', TARGET)])
   const conflict = mine.find((file) => incoming.includes(file))
-  if (conflict) return `O arquivo ${conflict} foi alterado neste Mac e também na versão nova. Atualize pelo Terminal.`
+  if (conflict) return `O arquivo ${conflict} foi alterado neste computador e também na versão nova. Atualize pelo Terminal.`
   if (!process.env.UGC_PAINEL || !process.send) return 'Feche o painel no Terminal e abra de novo com pnpm dev para poder atualizar por aqui.'
   return null
 }

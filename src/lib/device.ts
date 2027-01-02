@@ -14,7 +14,7 @@ export interface Device {
   serial: string | null
 }
 
-/** Aparelho ligado ao Mac agora. */
+/** Aparelho ligado ao computador agora. */
 export interface ConnectedDevice {
   system: DeviceSystem
   serial: string

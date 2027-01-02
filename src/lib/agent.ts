@@ -8,5 +8,5 @@ export type AgentId = keyof typeof agents
 
 export const agentIds = Object.keys(agents) as AgentId[]
 
-/** O que falta para usar cada IA neste Mac. Vazio quando ela está pronta. */
+/** O que falta para usar cada IA neste computador. Vazio quando ela está pronta. */
 export type AgentProblems = Record<AgentId, string>

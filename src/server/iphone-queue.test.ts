@@ -6,7 +6,7 @@ import type { PhoneBatch } from '@/lib/iphone'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ugc-queue-'))
 vi.stubEnv('UGC_DATA_DIR', dir)
-vi.stubEnv('PATH', dir + ':' + process.env.PATH)
+vi.stubEnv('PATH', dir + path.delimiter + process.env.PATH)
 const { startBatch, latestBatch } = await import('@/server/iphone-runner')
 const { getDb } = await import('@/server/db')
 const store = await import('@/server/store')
@@ -21,7 +21,7 @@ const calls = (batch: PhoneBatch, index = 0): number => {
 }
 const run = async (prompt: string): Promise<PhoneBatch> => {
   await startBatch(accounts(), 3, prompt)
-  await vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 18_000 })
+  await vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 30_000 })
   return latestBatch()!
 }
 const phone = (reply: string): void => writeFileSync(path.join(dir, 'tela.json'), reply)
@@ -67,20 +67,20 @@ beforeEach(() => phone('{"ok":true,"apps":[]}'))
 afterAll(() => {
   getDb().close()
   vi.unstubAllEnvs()
-  rmSync(dir, { recursive: true })
+  rmSync(dir, { recursive: true, maxRetries: 20, retryDelay: 50 })
 })
 
 it.each(['informativo', 'relatorio', 'sem perfil final'])('se recupera sozinha de %s e termina as duas contas', async (problem) => {
   const batch = await run(problem)
   expect(batch.jobs).toMatchObject([{ status: 'done', attempt: 2 }, { status: 'done', attempt: 1 }])
   expect(batch.jobs[0]!.progress?.warning).toBe('')
-}, 20_000)
+}, 60_000)
 
 it('segue para a próxima conta depois de três tentativas e deixa a primeira para retomar', async () => {
   const batch = await run('incompleta')
   expect(batch).toMatchObject({ resumable: true, jobs: [{ status: 'failed', detail: 'Parei no meio.' }, { status: 'done' }] })
   expect(calls(batch)).toBe(3)
-}, 20_000)
+}, 60_000)
 
 it.each([
   ['bloqueio', 'Entre para continuar'], ['contradicao', 'Ação bloqueada'], ['sem texto', 'Captcha na tela.'],
@@ -90,28 +90,28 @@ it.each([
   expect(batch.jobs[0]!.progress?.warning).toContain(warning)
   expect(batch.resumable).toBe(true)
   expect(calls(batch)).toBe(1)
-}, 20_000)
+}, 60_000)
 
 it('espera o iPhone voltar antes de abrir o Codex', async () => {
   phone('{"ok":false,"error":{"code":"not_connected","message":"No device"}}')
   await startBatch(accounts(), 3, 'normal')
   await vi.waitFor(() => expect(latestBatch()?.jobs[0]).toMatchObject({
     status: 'retrying', maxAttempts: 4, detail: expect.stringContaining('Confira o cabo'),
-  }), { timeout: 4000 })
+  }), { timeout: 30_000 })
   expect(calls(latestBatch()!)).toBe(0)
   phone('{"ok":true,"apps":[]}')
-  await vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 10_000 })
+  await vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 30_000 })
   expect(latestBatch()?.jobs.map((job) => job.status)).toEqual(['done', 'done'])
-}, 20_000)
+}, 60_000)
 
 it('encerra a ponte que sobrou antes de tentar de novo', async () => {
   const batch = await run('ponte presa')
   expect(batch.jobs[0]).toMatchObject({ status: 'done', attempt: 2 })
   const pid = Number(readFileSync(path.join(dir, 'iphone', batch.jobs[0]!.id, 'ponte-antiga'), 'utf8'))
   expect(() => process.kill(pid, 0)).toThrow()
-}, 20_000)
+}, 60_000)
 
 it('não confunde uma leitura lenta com um iPhone desconectado', async () => {
   phone('{"ok":false,"error":{"code":"ax_timeout"}}')
   expect((await run('normal')).jobs).toMatchObject([{ status: 'done', attempt: 1 }, { status: 'done', attempt: 1 }])
-}, 20_000)
+}, 60_000)

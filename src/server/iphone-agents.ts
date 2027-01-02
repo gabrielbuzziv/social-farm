@@ -22,7 +22,6 @@ interface AgentOutput {
 }
 
 interface AgentDriver {
-  command: string
   /** Termina com erro se a pessoa não entrou na conta. */
   status: string[]
   env: Record<string, string>
@@ -34,7 +33,6 @@ interface AgentDriver {
 /** A pasta da sessão já é a atual e tem `schema.json`. O prompt vai pela entrada padrão. */
 export const agentDrivers: Record<AgentId, AgentDriver> = {
   codex: {
-    command: 'codex',
     status: ['login', 'status'],
     env: {},
     args: ({ bridge, thread }) => [
@@ -66,7 +64,6 @@ export const agentDrivers: Record<AgentId, AgentDriver> = {
     },
   },
   claude: {
-    command: 'claude',
     status: ['auth', 'status'],
     env: { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', ENABLE_TOOL_SEARCH: 'false', MCP_TOOL_TIMEOUT: '120000' },
     args: ({ bridge, schema, thread }) => [

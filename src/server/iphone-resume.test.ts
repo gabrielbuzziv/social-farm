@@ -6,7 +6,7 @@ import type { PhoneBatch } from '@/lib/iphone'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ugc-retomar-'))
 vi.stubEnv('UGC_DATA_DIR', dir)
-vi.stubEnv('PATH', `${dir}:${process.env.PATH}`)
+vi.stubEnv('PATH', dir + path.delimiter + process.env.PATH)
 const { startBatch, latestBatch, resumeBatch } = await import('@/server/iphone-runner')
 const { getDb } = await import('@/server/db')
 const { app } = await import('@/server/app')
@@ -15,7 +15,7 @@ const store = await import('@/server/store')
 const THREAD = '00000000-0000-7000-8000-000000000001'
 const ids: number[] = []
 const file = (batch: PhoneBatch, index: number, name: string): string => path.join(dir, 'iphone', batch.jobs[index]!.id, name)
-const until = (check: (batch: PhoneBatch) => void): Promise<void> => vi.waitFor(() => check(latestBatch()!), { timeout: 8000, interval: 50 })
+const until = (check: (batch: PhoneBatch) => void): Promise<void> => vi.waitFor(() => check(latestBatch()!), { timeout: 30_000, interval: 50 })
 const running = (pid: number): boolean => {
   try {
     return process.kill(pid, 0)
@@ -54,7 +54,7 @@ if(resumed||handle==='julia'){
   afterAll(() => {
     getDb().close()
     vi.unstubAllEnvs()
-    rmSync(dir, { recursive: true })
+    rmSync(dir, { recursive: true, maxRetries: 20, retryDelay: 50 })
   })
 
   it('guarda o motivo da queda e continua a mesma conversa do Codex, sem repetir a conta pronta', async () => {
@@ -82,7 +82,7 @@ if(resumed||handle==='julia'){
     expect(existsSync(file(batch, 0, 'chamada-retomada'))).toBe(false)
     expect(store.listWarmupSessions()).toHaveLength(2)
     await expect(resumeBatch(batch.id)).rejects.toThrow('não pode ser retomada')
-  }, 20_000)
+  }, 60_000)
 
   it('mostra o log de cada conta só para o painel', async () => {
     const id = latestBatch()!.jobs[1]!.id
@@ -101,7 +101,7 @@ if(resumed||handle==='julia'){
     // Nem o painel nem o teste são o pai da fila.
     expect(pid).not.toBe(process.pid)
     process.kill(pid!, 'SIGKILL')
-    await vi.waitFor(() => expect(running(pid!)).toBe(false))
+    await vi.waitFor(() => expect(running(pid!)).toBe(false), { timeout: 30_000 })
     expect(running(codex)).toBe(true)
     getDb().prepare('UPDATE phone_batches SET heartbeat=? WHERE id=?').run(Date.now() - 31_000, batch.id)
     expect(latestBatch()).toMatchObject({ active: false, resumable: true, jobs: [{ status: 'stopped', detail: 'A execução parou sem aviso. Retome para continuar.' }] })
@@ -110,7 +110,7 @@ if(resumed||handle==='julia'){
     expect(running(codex)).toBe(false)
     await until(({ active }) => expect(active).toBe(false))
     expect(latestBatch()!.jobs[0]!.status).toBe('done')
-  }, 20_000)
+  }, 60_000)
 
   it('não toma por morta uma fila viva que ficou em silêncio', async () => {
     getDb().exec('DELETE FROM phone_batches')

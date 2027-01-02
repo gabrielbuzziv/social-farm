@@ -15,7 +15,7 @@ const argv = process.argv.slice(2)
 const serial = argv[0] === '--serial' ? argv.splice(0, 2)[1] : undefined
 const [verb, ...args] = argv
 
-// Uma pasta própria evita disputar o processo de fundo com outro agent-device deste Mac.
+// Uma pasta própria evita disputar o processo de fundo com outro agent-device deste computador.
 const agentEnv = { ...process.env, AGENT_DEVICE_STATE_DIR: process.env.SOCIAL_FARM_AGENT_STATE ?? path.join(homedir(), '.social-farm/agent-device') }
 const agentBin = process.env.SOCIAL_FARM_AGENT_DEVICE ?? fileURLToPath(new URL('../node_modules/agent-device/bin/agent-device.mjs', import.meta.url))
 const permissionApp = /permissioncontroller|packageinstaller/
@@ -25,10 +25,10 @@ const problem = (code, message, extra = {}) =>
 
 const adb = async (...command) => {
   try {
-    const { stdout } = await run('adb', [...(serial ? ['-s', serial] : []), ...command], { timeout: 15_000, maxBuffer: 64e6, encoding: 'buffer' })
+    const { stdout } = await run('adb', [...(serial ? ['-s', serial] : []), ...command], { timeout: 15_000, maxBuffer: 64e6, encoding: 'buffer', windowsHide: true })
     return stdout
   } catch (error) {
-    if (error.code === 'ENOENT') throw problem('adb_missing', 'O adb não está instalado neste Mac.')
+    if (error.code === 'ENOENT') throw problem('adb_missing', 'O adb não está instalado neste computador.')
     if (error.killed) throw problem('ax_timeout', 'O Android demorou a responder.')
     const detail = String(error.stderr ?? '')
     if (/unauthorized/.test(detail)) throw problem('unauthorized', 'Permita a depuração USB na tela do Android.')
@@ -42,7 +42,7 @@ const agent = async (...command) => {
   let output
   try {
     output = (await run(process.execPath, [agentBin, ...command, '--platform', 'android', '--serial', serial, '--session', `farm-${serial.replace(/\W/g, '-')}`, '--json'],
-      { env: agentEnv, timeout: 25_000, maxBuffer: 16e6 })).stdout
+      { env: agentEnv, timeout: 25_000, maxBuffer: 16e6, windowsHide: true })).stdout
   } catch (error) {
     if (error.killed) throw problem('ax_timeout', 'O Android demorou a responder.')
     output = String(error.stdout ?? '')
@@ -147,7 +147,12 @@ const screenshot = async (_flag, file) => {
   writeFileSync(file, data)
   // Dois pixels por ponto, como no iPhone: basta para ler a tela e pesa menos para a IA.
   const height = Math.round((data.readUInt32BE(20) / scale) * 2)
-  if (height < data.readUInt32BE(20)) await run('sips', ['--resampleHeight', String(height), file], { timeout: 8000 })
+  if (height >= data.readUInt32BE(20)) return {}
+  if (process.platform === 'darwin') await run('sips', ['--resampleHeight', String(height), file], { timeout: 8000 })
+  else {
+    const { default: sharp } = await import('sharp')
+    await sharp(data).resize({ height }).png().toFile(file)
+  }
   return {}
 }
 
@@ -165,7 +170,7 @@ const devices = async () => {
       const [id, state] = line.trim().split(/\s+/)
       const model = /model:(\S+)/.exec(line)?.[1]?.replaceAll('_', ' ')
       if (state !== 'device') return { serial: id, model, ready: false, state }
-      const { stdout } = await run('adb', ['-s', id, 'shell', 'getprop ro.product.marketname; getprop ro.config.marketing_name; getprop ro.product.brand; getprop ro.product.model'], { timeout: 5000 })
+      const { stdout } = await run('adb', ['-s', id, 'shell', 'getprop ro.product.marketname; getprop ro.config.marketing_name; getprop ro.product.brand; getprop ro.product.model'], { timeout: 5000, windowsHide: true })
       const [market, marketing, brand = '', plain = model] = stdout.replaceAll('\r', '').split('\n').map((value) => value.trim())
       const full = plain?.toLowerCase().startsWith(brand.toLowerCase()) ? plain : `${brand.charAt(0).toUpperCase()}${brand.slice(1)} ${plain}`
       return { serial: id, model: market || marketing || full, ready: true, state: 'ready' }

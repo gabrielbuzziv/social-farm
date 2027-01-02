@@ -43,7 +43,7 @@ const PhotoTile = ({ photo, label }: PhotoTileProps): ReactNode => {
           <ConfirmDialog
             trigger={<Button variant="ghost"><Trash2Icon data-icon="inline-start" />Excluir foto</Button>}
             title="Excluir esta foto?"
-            message="A cópia guardada no painel é apagada. O arquivo original no seu Mac continua onde está."
+            message="A cópia guardada no painel é apagada. O arquivo original no seu computador continua onde está."
             confirmLabel="Excluir foto"
             action={() => deletePhotoAction(photo.id)}
             onDone={() => setOpen(false)}

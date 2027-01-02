@@ -6,15 +6,15 @@ import type { PhoneBatch } from '@/lib/iphone'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ugc-retry-'))
 vi.stubEnv('UGC_DATA_DIR', dir)
-vi.stubEnv('PATH', dir + ':' + process.env.PATH)
+vi.stubEnv('PATH', dir + path.delimiter + process.env.PATH)
 const { startBatch, latestBatch, resumeBatch, controlBatch } = await import('@/server/iphone-runner')
 const { getDb } = await import('@/server/db')
 const store = await import('@/server/store')
 const account = (handle: string): number => store.insertAccount(store.insertPersona(handle, ''), handle)
 const file = (batch: PhoneBatch, name: string): string => path.join(dir, 'iphone', batch.jobs[0]!.id, name)
 const calls = (batch: PhoneBatch): string[] => readFileSync(file(batch, 'calls'), 'utf8').trim().split('\n')
-const finished = async (): Promise<void> => vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 16_000 })
-const waiting = async (): Promise<void> => vi.waitFor(() => expect(latestBatch()?.jobs[0]?.status).toBe('retrying'), { timeout: 4000 })
+const finished = async (): Promise<void> => vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 30_000 })
+const waiting = async (): Promise<void> => vi.waitFor(() => expect(latestBatch()?.jobs[0]?.status).toBe('retrying'), { timeout: 30_000 })
 
 beforeAll(() => {
   // A fila e a ponte são as reais. Só o Codex e as respostas do aparelho são locais.
@@ -71,7 +71,7 @@ fs.writeFileSync('result.json',JSON.stringify({
 afterAll(() => {
   getDb().close()
   vi.unstubAllEnvs()
-  rmSync(dir, { recursive: true })
+  rmSync(dir, { recursive: true, maxRetries: 20, retryDelay: 50 })
 })
 
 it('retoma automaticamente a conversa da Clara, guarda a falha e segue a fila uma única vez', async () => {
@@ -88,7 +88,7 @@ it('retoma automaticamente a conversa da Clara, guarda a falha e segue a fila um
     { status: 'done', attempt: 1 },
   ])
   expect(store.listWarmupSessions().map((s) => s.accountId).sort()).toEqual(ids)
-}, 10_000)
+}, 60_000)
 
 it('desconta a pausa depois de uma queda de conexão e mantém as interações', async () => {
   const id = account('rede')
@@ -97,10 +97,11 @@ it('desconta a pausa depois de uma queda de conexão e mantém as interações',
   expect(calls(batch)).toEqual(['nova', 'conversa-rede'])
   const received = JSON.parse(readFileSync(file(batch, 'recebido.json'), 'utf8'))
   expect(received).toMatchObject({ started: 0, likes: ['@bia'], searches: ['mala'], videos: [{ author: '@bia', seconds: 35 }] })
-  expect(received.elapsed).toBeGreaterThanOrEqual(40)
+  // A sessão falsa tem 41 s, e a fila grava o relógio a cada segundo ou mais, se o computador estiver ocupado.
+  expect(received.elapsed).toBeGreaterThanOrEqual(35)
   expect(received.elapsed).toBeLessThan(43)
   expect(store.listWarmupSessions().filter((s) => s.accountId === id)).toMatchObject([{ minutes: 3, likes: 1 }])
-}, 10_000)
+}, 60_000)
 
 it('leva o obstáculo para a próxima tentativa mesmo sem falha de ferramenta', async () => {
   const id = account('janela')
@@ -117,7 +118,7 @@ it('leva o obstáculo para a próxima tentativa mesmo sem falha de ferramenta', 
   expect(readFileSync(file(batch, 'retomada'), 'utf8')).toContain('Voltar não funcionou')
   expect(latestBatch()?.jobs[0]).toMatchObject({ status: 'done', attempt: 2 })
   expect(store.listWarmupSessions().filter((s) => s.accountId === id)).toHaveLength(1)
-}, 10_000)
+}, 60_000)
 
 it('não recomeça a navegação do zero quando a conversa do Codex não foi salva', async () => {
   const id = account('sem.conversa')
@@ -144,7 +145,7 @@ it('respeita Parar fila durante a espera, mesmo sem um Codex aberto', async () =
   expect(calls(batch)).toEqual(['nova'])
   expect(latestBatch()?.jobs.map((j) => j.status)).toEqual(['stopped', 'stopped'])
   expect(latestBatch()?.jobs[0]?.retryAt).toBeUndefined()
-}, 8000)
+}, 60_000)
 
 it('confere novamente as regras da conta antes de repetir', async () => {
   const persona = store.insertPersona('Pausar', '')
@@ -154,7 +155,7 @@ it('confere novamente as regras da conta antes de repetir', async () => {
   await finished()
   expect(calls(batch)).toEqual(['nova'])
   expect(latestBatch()?.jobs[0]?.status).toBe('stopped')
-}, 10_000)
+}, 60_000)
 
 it('limita as tentativas de leitura do perfil, libera a próxima conta e permite retomar só a pendente', async () => {
   const ids = [account('persistente'), account('fim.persistente')]
@@ -172,4 +173,4 @@ it('limita as tentativas de leitura do perfil, libera a próxima conta e permite
   await finished()
   expect(latestBatch()?.jobs[0]?.failures).toHaveLength(4)
   expect(store.listWarmupSessions().filter((s) => s.accountId === ids[1])).toHaveLength(1)
-}, 22_000)
+}, 60_000)

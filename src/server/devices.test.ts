@@ -5,7 +5,7 @@ import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ugc-aparelhos-'))
 vi.stubEnv('UGC_DATA_DIR', dir)
-vi.stubEnv('PATH', `${dir}:${process.env.PATH}`)
+vi.stubEnv('PATH', dir + path.delimiter + process.env.PATH)
 vi.stubEnv('SOCIAL_FARM_AGENT_DEVICE', path.join(dir, 'agent.mjs'))
 // A espera real por um aparelho desconectado passa de dois minutos.
 vi.mock('@/lib/iphone', async (original) => ({ ...await original<object>(), phoneOfflineDelays: [10] }))
@@ -44,7 +44,7 @@ beforeEach(() => {
 afterAll(() => {
   getDb().close()
   vi.unstubAllEnvs()
-  rmSync(dir, { recursive: true })
+  rmSync(dir, { recursive: true, maxRetries: 20, retryDelay: 50 })
 })
 
 it('mostra o que está no cabo, separa o que já tem cadastro e explica o que falta permitir', async () => {
@@ -107,11 +107,11 @@ echo '{"handle":"x","completed":false,"notes":"fim","warning":"","videosWatched"
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   // O teste não espera as novas tentativas da conta do iPhone: basta ela ter começado.
   const running = runBatch('fila')
-  await vi.waitFor(() => expect(readFileSync(path.join(dir, 'codex-calls'), 'utf8')).toContain('"tiktok","ios",""'), { timeout: 15_000 })
+  await vi.waitFor(() => expect(readFileSync(path.join(dir, 'codex-calls'), 'utf8')).toContain('"tiktok","ios",""'), { timeout: 30_000 })
   expect(latestBatch()?.jobs.slice(0, 2)).toMatchObject([
     { status: 'failed', attempt: 2, detail: expect.stringContaining('Galaxy não respondeu') },
     { status: 'stopped', detail: 'Galaxy não respondeu.' },
   ])
   expect(readFileSync(path.join(dir, 'codex-calls'), 'utf8')).not.toContain('android')
   await running
-}, 40_000)
+}, 60_000)

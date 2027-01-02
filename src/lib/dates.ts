@@ -11,7 +11,7 @@ export const toDay = (date: Date): string => {
 /** O contrário de `toDay`. Meio-dia fica longe da virada do dia e do horário de verão. */
 export const fromDay = (day: string): Date => new Date(`${day}T12:00`)
 
-/** Formato do campo datetime-local, no horário deste Mac. */
+/** Formato do campo datetime-local, no horário deste computador. */
 export const toDateTimeInput = (date: Date): string =>
   `${toDay(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 

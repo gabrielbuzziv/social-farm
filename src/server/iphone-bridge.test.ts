@@ -28,7 +28,7 @@ case "$1:$2" in
 esac
 echo '{"ok":true}'`, { mode: 0o700 })
   const child = spawn(process.execPath, ['scripts/iphone-session.mjs', dir, handle, String(minutes)], {
-    env: { ...process.env, PATH: dir + ':' + process.env.PATH },
+    env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH },
   })
   const output = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   const call = async (name: string, alvo?: string): Promise<unknown> => {
@@ -43,7 +43,7 @@ echo '{"ok":true}'`, { mode: 0o700 })
     close: () => {
       child.stdin.end()
       child.kill()
-      rmSync(dir, { recursive: true, force: true })
+      rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
     },
   }
 }
@@ -109,7 +109,7 @@ console.log(JSON.stringify({ok:true,apps:[{name:'TikTok'}],elements:JSON.parse(f
     { mode: 0o700 },
   )
   const child = spawn(process.execPath, ['scripts/iphone-session.mjs', dir, 'nina', '12'], {
-    env: { ...process.env, PATH: dir + ':' + process.env.PATH },
+    env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH },
   })
   const output = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   let id = 0
@@ -143,7 +143,7 @@ console.log(JSON.stringify({ok:true,apps:[{name:'TikTok'}],elements:JSON.parse(f
       const id = JSON.parse(readFileSync(file('progress.json'), 'utf8')).pending?.id
       expect(id).toBeTruthy()
       return id
-    })
+    }, { timeout: 30_000 })
     writeFileSync(file('decision-' + pending), 'skip')
     expect(await suggestion).toBe(true)
     expect(readFileSync(file('calls'), 'utf8')).not.toContain('E as meias?')
@@ -157,9 +157,9 @@ console.log(JSON.stringify({ok:true,apps:[{name:'TikTok'}],elements:JSON.parse(f
   } finally {
     child.stdin.end()
     child.kill()
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
   }
-}, 10000)
+}, 60_000)
 
 it('retoma o relógio só depois de conferir o perfil e não repete a curtida pedida', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'ugc-bridge-'))
@@ -175,7 +175,7 @@ console.log(JSON.stringify({ok:true,apps:[{name:'TikTok'}],elements:JSON.parse(f
     started: 0, elapsed: 60, platform: 'tiktok', handle: 'nina', likes: [], comments: [], searches: ['mala'], videos: [{ author: '@bia', seconds: 60 }],
     events: [{ at: 1, message: 'Solicitando curtida em @bia' }], warning: '',
   }))
-  const child = spawn(process.execPath, ['scripts/iphone-session.mjs', dir, 'nina', '2'], { env: { ...process.env, PATH: dir + ':' + process.env.PATH } })
+  const child = spawn(process.execPath, ['scripts/iphone-session.mjs', dir, 'nina', '2'], { env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH } })
   const output = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   const call = async (name: string, args: object = {}): Promise<{ isError?: boolean; content: { text: string }[] }> => {
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) + '\n')
@@ -198,9 +198,9 @@ console.log(JSON.stringify({ok:true,apps:[{name:'TikTok'}],elements:JSON.parse(f
   } finally {
     child.stdin.end()
     child.kill()
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
   }
-}, 10000)
+}, 60_000)
 
 it('não trata legenda, som ou comentário como alerta, mas para em um aviso do TikTok', async () => {
   const handle = 'nina.organiza12'

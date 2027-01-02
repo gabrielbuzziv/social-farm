@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ugc-tela-teste-'))
 vi.stubEnv('UGC_DATA_DIR', dir)
-vi.stubEnv('PATH', `${dir}:${process.env.PATH}`)
+vi.stubEnv('PATH', dir + path.delimiter + process.env.PATH)
 const { getDb } = await import('@/server/db')
 const { latestBatch } = await import('@/server/iphone-runner')
 const { app } = await import('@/server/app')
@@ -35,7 +35,7 @@ printf imagem > "$3"
   afterAll(() => {
     getDb().close()
     vi.unstubAllEnvs()
-    rmSync(dir, { recursive: true })
+    rmSync(dir, { recursive: true, maxRetries: 20, retryDelay: 50 })
   })
 
   it('não captura nada sem uma sessão em andamento nem para outro site', async () => {

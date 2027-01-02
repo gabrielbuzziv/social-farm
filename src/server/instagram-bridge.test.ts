@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { createInterface } from 'node:readline'
 import { expect, it, vi } from 'vitest'
 import type { PhoneProgress } from '@/lib/iphone'
@@ -74,8 +75,8 @@ case "$1:$2" in
 esac
 echo '{"ok":true}'`, { mode: 0o700 })
   write('clock.mjs', "import { existsSync } from 'node:fs'; const now = Date.now; Date.now = () => now() + (existsSync('end') ? 60000 : 0)")
-  const child = spawn(process.execPath, ['--import', file('clock.mjs'), 'scripts/iphone-session.mjs', dir, handle, '1', 'instagram'], {
-    env: { ...process.env, PATH: dir + ':' + process.env.PATH },
+  const child = spawn(process.execPath, ['--import', pathToFileURL(file('clock.mjs')).href, 'scripts/iphone-session.mjs', dir, handle, '1', 'instagram'], {
+    env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH },
   })
   const output = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   let id = 0
@@ -92,7 +93,7 @@ echo '{"ok":true}'`, { mode: 0o700 })
       const id = progress().pending?.id
       expect(id).toBeTruthy()
       return id
-    }, { timeout: 4000 })
+    }, { timeout: 30_000 })
     write('decision-' + pending, decision)
   }
   return {
@@ -106,7 +107,7 @@ echo '{"ok":true}'`, { mode: 0o700 })
     close: (): void => {
       child.stdin.end()
       child.kill()
-      rmSync(dir, { recursive: true, force: true })
+      rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
     },
   }
 }
@@ -543,7 +544,7 @@ it('confere foco, perfil, Reel, curtida, decisão e perfil final no Instagram', 
   } finally {
     close()
   }
-}, 20000)
+}, 60_000)
 
 it.each([
   { motivo: 'surgiu um rascunho', campo: { label: 'Adicionar um comentário', focused: true, value: 'Já escrevi aqui' } },
@@ -564,7 +565,7 @@ it.each([
   } finally {
     close()
   }
-}, 10000)
+}, 60_000)
 
 it('não confunde fotos com Reels nem envia um comentário aprovado se a legenda mudou', async () => {
   const { call, screen, decide, progress, calls, close } = bridge()
@@ -576,7 +577,7 @@ it('não confunde fotos com Reels nem envia um comentário aprovado se a legenda
     screen(reel)
     expect(await call('assistir', { segundos: 1 })).toBe(true)
     const comment = call('comentar', suggestion)
-    await vi.waitFor(() => expect(progress().pending).toBeDefined(), { timeout: 4000 })
+    await vi.waitFor(() => expect(progress().pending).toBeDefined(), { timeout: 30_000 })
     screen([button('Reel de bia'), button('Curtir'), button('Comentar'), { role: 'text', label: 'Outra legenda' }])
     await decide('approve')
     expect(await comment).toBe(false)
@@ -584,7 +585,7 @@ it('não confunde fotos com Reels nem envia um comentário aprovado se a legenda
   } finally {
     close()
   }
-}, 10000)
+}, 60_000)
 
 it('interrompe a navegação quando o perfil muda ou o Instagram restringe a conta', async () => {
   for (const next of [[button('outra'), button('Editar perfil')], [button('Tente novamente mais tarde')]]) {

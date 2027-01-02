@@ -2,6 +2,7 @@
 // Este arquivo continua o mesmo na memória depois de atualizar: o que muda com frequência fica em `atualizar.mjs`.
 import { spawn } from 'node:child_process'
 import path from 'node:path'
+import { pnpmCommand } from './pnpm.mjs'
 
 const CLOSE_TIMEOUT_MS = 5000
 const [mode = 'dev', ...options] = process.argv.slice(2)
@@ -11,9 +12,11 @@ const vite = path.join(import.meta.dirname, '..', 'node_modules', 'vite', 'bin',
 let child = null
 let closing = false
 
-const run = (command, args, { env = {}, onMessage = () => undefined } = {}) =>
+const run = (command, args, { env = {}, onMessage = () => undefined, shell = false } = {}) =>
   new Promise((resolve, reject) => {
-    child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] })
+    // O canal de mensagens não atravessa o shell do Windows, e o Node aberto por ele falharia ao procurá-lo.
+    const stdio = ['inherit', 'inherit', 'inherit', ...(shell ? [] : ['ipc'])]
+    child = spawn(command, args, { env: { ...process.env, ...env }, stdio, shell })
     child.on('message', onMessage)
     child.once('error', reject)
     child.once('exit', (code) => resolve(code ?? 1))
@@ -33,13 +36,16 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   })
 }
 
-const prepare = async (command, args) => {
-  const code = await run(command, args)
+const prepare = async (command, args, options) => {
+  const code = await run(command, args, options)
   if (closing || code !== 0) process.exit(closing ? 0 : code)
 }
 
 await prepare(process.execPath, [script('ensure-yt-dlp.mjs')])
-if (mode === 'start') await prepare('pnpm', ['build'])
+if (mode === 'start') {
+  const { file, args, options } = pnpmCommand(['build'])
+  await prepare(file, args, options)
+}
 
 let updateError = ''
 while (true) {

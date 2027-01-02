@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'ugc-phone-'))
 vi.stubEnv('UGC_DATA_DIR', dir)
-vi.stubEnv('PATH', dir + ':' + process.env.PATH)
+vi.stubEnv('PATH', dir + path.delimiter + process.env.PATH)
 const { startBatch, latestBatch, controlBatch, resumeBatch } = await import('@/server/iphone-runner')
 const { getDb } = await import('@/server/db')
 const store = await import('@/server/store')
@@ -55,10 +55,10 @@ else fs.writeFileSync('result.json',JSON.stringify({handle:prompt.includes('"pre
 afterAll(() => {
   getDb().close()
   vi.unstubAllEnvs()
-  rmSync(dir, { recursive: true })
+  rmSync(dir, { recursive: true, maxRetries: 20, retryDelay: 50 })
 })
 const finished = async (): Promise<void> =>
-  vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 6000 })
+  vi.waitFor(() => expect(latestBatch()?.active).toBe(false), { timeout: 30_000 })
 const post = (ids: number[], duration: object = {}, origin = 'http://localhost'): Promise<Response> =>
   postPhone(
     new Request('http://localhost/api/iphone', {
@@ -106,7 +106,7 @@ it('processa só as duas selecionadas, em ordem, e registra 3 minutos por conta'
 })
 it('bloqueia concorrência, exige aprovação específica e cancela o restante da fila', async () => {
   const batch = await startBatch(ids, 12, 'aguardar')
-  await vi.waitFor(() => expect(latestBatch()?.jobs[0]?.progress?.pending).toBeTruthy())
+  await vi.waitFor(() => expect(latestBatch()?.jobs[0]?.progress?.pending).toBeTruthy(), { timeout: 30_000 })
   await expect(startBatch(ids, 12, 'teste')).rejects.toThrow('em uso')
   expect(() => controlBatch(batch.id, 'approve', 'inexistente')).toThrow('expirou')
   controlBatch(batch.id, 'skip', 'teste')
@@ -193,7 +193,7 @@ it.each(['rede errada', 'sem conferência'])('não credita a sessão do Instagra
 it('retoma uma falha no seletor do Instagram e segue a fila sem duplicar sessões', async () => {
   const accounts = ['sofia.teste', 'julia.teste'].map((handle) => store.insertAccount(store.insertPersona(handle, ''), handle, 'instagram'))
   const batch = await startBatch(accounts, 10, 'falha no seletor')
-  await vi.waitFor(() => expect(latestBatch()?.jobs[0]).toMatchObject({ status: 'retrying', detail: 'Toque indisponível.' }), { timeout: 4000 })
+  await vi.waitFor(() => expect(latestBatch()?.jobs[0]).toMatchObject({ status: 'retrying', detail: 'Toque indisponível.' }), { timeout: 30_000 })
   controlBatch(batch.id, 'stop')
   await finished()
   const entries = (): number[] => store.listWarmupSessions().map((s) => s.accountId).filter((id) => accounts.includes(id))

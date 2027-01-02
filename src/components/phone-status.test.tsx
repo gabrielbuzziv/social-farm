@@ -87,7 +87,7 @@ describe('andamento da fila', () => {
     show()
     await screen.findByText('Assistindo a @lia', { selector: '[role=status]' })
     down = true
-    expect(await screen.findByText('O painel não responde. A fila continua rodando neste Mac.', {}, { timeout: 4000 })).toBeVisible()
+    expect(await screen.findByText('O painel não responde. A fila continua rodando neste computador.', {}, { timeout: 4000 })).toBeVisible()
     down = false
     await waitFor(() => expect(screen.queryByText(/O painel não responde/)).toBeNull(), { timeout: 4000 })
     log.mockRestore()
