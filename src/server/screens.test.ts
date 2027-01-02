@@ -47,12 +47,12 @@ describe('telas', () => {
     const names = warmups.map(({ persona }) => persona.name)
     expect(names.slice(0, 3)).toEqual(['Zoe', 'Lia', 'Ana'])
     expect(sessionAccounts.map(({ persona }) => persona)).toEqual(names)
-    expect(Object.fromEntries(sessionAccounts.map(({ id, pending, reason }) => [id, [pending, reason]]))).toEqual({
-      [accounts['zoe.tiktok'] ?? 0]: [true, ''],
-      [accounts['ana.tiktok'] ?? 0]: [true, ''],
-      [accounts['lia.instagram'] ?? 0]: [true, ''],
-      [accounts['lia.tiktok'] ?? 0]: [false, 'Já aquecida'],
-      [accounts['eva.tiktok'] ?? 0]: [false, 'Pausada'],
+    expect(Object.fromEntries(sessionAccounts.map(({ id, pending, warm, reason }) => [id, [pending, warm, reason]]))).toEqual({
+      [accounts['zoe.tiktok'] ?? 0]: [true, false, ''],
+      [accounts['ana.tiktok'] ?? 0]: [true, false, ''],
+      [accounts['lia.instagram'] ?? 0]: [true, false, ''],
+      [accounts['lia.tiktok'] ?? 0]: [false, true, ''],
+      [accounts['eva.tiktok'] ?? 0]: [false, false, 'Pausada'],
     })
   })
 

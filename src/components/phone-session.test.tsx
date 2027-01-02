@@ -13,9 +13,9 @@ import { renderAt } from '@/test/render-at'
 const iphone: Device = { id: 1, name: 'iPhone', system: 'ios', serial: null }
 const galaxy: Device = { id: 2, name: 'Galaxy', system: 'android', serial: 'R5CT' }
 const accounts: SessionAccount[] = [
-  { id: 1, persona: 'Ana', platform: 'tiktok', handle: 'ana', reason: '', today: 0, pending: true, device: iphone },
-  { id: 2, persona: 'Bia', platform: 'instagram', handle: 'bia', reason: 'Aviso recente', today: 0, pending: false, device: iphone },
-  { id: 3, persona: 'Duda', platform: 'instagram', handle: 'duda', reason: '', today: 1, pending: false, device: iphone },
+  { id: 1, persona: 'Ana', platform: 'tiktok', handle: 'ana', reason: '', today: 0, pending: true, warm: false, device: iphone },
+  { id: 2, persona: 'Bia', platform: 'instagram', handle: 'bia', reason: 'Aviso recente', today: 0, pending: false, warm: false, device: iphone },
+  { id: 3, persona: 'Duda', platform: 'instagram', handle: 'duda', reason: '', today: 1, pending: false, warm: false, device: iphone },
 ]
 const refusal = (error: string): Response => Response.json({ error }, { status: 409 })
 
@@ -63,7 +63,7 @@ describe('aquecer pelo celular', () => {
     await open([
       { ...accounts[1]!, id: 7, handle: 'gil' },
       ...accounts,
-      { id: 8, persona: 'Lia', platform: 'tiktok', handle: 'lia', reason: '', today: 0, pending: true, device: iphone },
+      { id: 8, persona: 'Lia', platform: 'tiktok', handle: 'lia', reason: '', today: 0, pending: true, warm: false, device: iphone },
     ])
     expect(accountOrder()).toEqual(['TikTok @ana', 'TikTok @lia', 'Instagram @duda', 'Instagram @gil', 'Instagram @bia'])
     expect(account('@bia')).toHaveAttribute('aria-disabled', 'true')
@@ -83,12 +83,45 @@ describe('aquecer pelo celular', () => {
     expect(screen.getByRole('button', { name: 'Selecione as contas' })).toHaveAttribute('aria-disabled', 'true')
   })
 
+  it('separa as aquecidas em outra aba e soma o que foi marcado nas duas', async () => {
+    const user = await open([
+      ...accounts,
+      { id: 9, persona: 'Isa', platform: 'tiktok', handle: 'isa', reason: '', today: 0, pending: false, warm: true, device: iphone },
+      { id: 10, persona: 'Rui', platform: 'tiktok', handle: 'rui', reason: 'Limite diário', today: 2, pending: false, warm: true, device: iphone },
+    ], [1, 3])
+    expect(screen.getByRole('tab', { name: 'Para aquecer (2)' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('checkbox', { name: /@isa/ })).toBeNull()
+    await user.click(screen.getByRole('tab', { name: 'Aquecidas' }))
+    expect(screen.queryByRole('checkbox', { name: /@ana/ })).toBeNull()
+    expect(account('@isa')).not.toBeChecked()
+    expect(account('@rui')).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('button', { name: 'Selecionar todas' }))
+    expect(screen.getByRole('group', { name: 'Contas (3)' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Limpar seleção' }))
+    expect(screen.getByRole('group', { name: 'Contas (2)' })).toBeVisible()
+    await user.click(account('@isa'))
+    expect(screen.getByRole('tab', { name: 'Aquecidas (1)' })).toBeVisible()
+    await user.click(await screen.findByRole('button', { name: 'Aquecer 3 contas' }))
+    await waitFor(() => expect(start).toHaveBeenCalledWith(expect.objectContaining({ ids: [1, 3, 9] })))
+  })
+
+  it('abre na aba das aquecidas quando a conta escolhida é uma delas', async () => {
+    await open([...accounts, { ...accounts[0]!, id: 9, handle: 'isa', pending: false, warm: true }], [9])
+    expect(screen.getByRole('tab', { name: 'Aquecidas (1)' })).toHaveAttribute('aria-selected', 'true')
+    expect(account('@isa')).toBeChecked()
+  })
+
+  it('dispensa as abas quando não há conta aquecida', async () => {
+    await open()
+    expect(screen.queryByRole('tab')).toBeNull()
+  })
+
   it('separa as contas por aparelho e deixa rodar só no Android', async () => {
     const user = await open([
       ...accounts,
-      { id: 4, persona: 'Lia', platform: 'tiktok', handle: 'lia', reason: '', today: 0, pending: true, device: galaxy },
-      { id: 5, persona: 'Eva', platform: 'tiktok', handle: 'eva', reason: 'Limite diário', today: 2, pending: false, device: galaxy },
-      { id: 6, persona: 'Gil', platform: 'tiktok', handle: 'gil', reason: 'Sem aparelho', today: 0, pending: true, device: null },
+      { id: 4, persona: 'Lia', platform: 'tiktok', handle: 'lia', reason: '', today: 0, pending: true, warm: false, device: galaxy },
+      { id: 5, persona: 'Eva', platform: 'tiktok', handle: 'eva', reason: 'Limite diário', today: 2, pending: false, warm: false, device: galaxy },
+      { id: 6, persona: 'Gil', platform: 'tiktok', handle: 'gil', reason: 'Sem aparelho', today: 0, pending: true, warm: false, device: null },
     ])
     expect(screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual(['iPhone', 'Galaxy', 'Sem aparelho'])
     expect(screen.queryByRole('button', { name: 'Usar só Sem aparelho' })).toBeNull()

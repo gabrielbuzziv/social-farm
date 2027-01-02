@@ -216,6 +216,18 @@ describe('persona', () => {
     await waitFor(() => expect(phoneCommands).toHaveBeenCalledWith(expect.objectContaining({ ids: [instagram] })))
   })
 
+  it('aquece de novo uma conta já aquecida', async () => {
+    const user = userEvent.setup()
+    const tiktok = link('Ana')
+    store.setMarkedWarm(tiktok, daysAgo(0))
+    link('Ana', 'instagram')
+    await open(`/personas/${personas.get('Ana')}`)
+    await user.click(screen.getByRole('button', { name: 'Aquecer TikTok · @ana' }))
+    await screen.findByText('GPT conectado')
+    await user.click(screen.getByRole('button', { name: 'Aquecer 1 conta' }))
+    await waitFor(() => expect(phoneCommands).toHaveBeenCalledWith(expect.objectContaining({ ids: [tiktok] })))
+  })
+
   it('só oferece agendar na conta aquecida', async () => {
     store.setMarkedWarm(link('Ana'), daysAgo(0))
     link('Ana', 'instagram')

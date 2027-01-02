@@ -25,10 +25,13 @@ export const panelScreen = (): PanelScreen => ({ navigation: getNavigation(), st
 export interface SessionAccount extends PhoneAccount {
   persona: string
   pending: boolean
+  /** Já cumpriu a regra. Pode rodar de novo, mas só quando a pessoa escolhe. */
+  warm: boolean
 }
 
 const toSessionAccount = (warmup: WarmupOverview): SessionAccount => ({
   ...phoneAccount(warmup), persona: warmup.persona.name, pending: needsWarmupToday(warmup),
+  warm: warmup.assessment.state === 'warm',
 })
 
 export interface TodayScreen {
