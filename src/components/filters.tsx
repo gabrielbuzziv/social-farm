@@ -31,7 +31,7 @@ export const SegmentedFilter = ({ name, label, value, options }: FilterProps): R
           key={option.value}
           value={option.value}
           size="sm"
-          className="h-9 flex-1 rounded-md! px-2! text-[13px] font-semibold text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-control @sm/main:px-3! md:h-8"
+          className="h-9 flex-1 rounded-md! px-2! text-[13px] font-semibold text-muted-foreground hover:text-foreground aria-pressed:bg-card dark:aria-pressed:bg-input aria-pressed:text-foreground aria-pressed:shadow-control @sm/main:px-3! md:h-8"
         >
           {option.label}
         </ToggleGroupItem>

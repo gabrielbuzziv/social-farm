@@ -11,9 +11,9 @@ interface StateLook {
 
 const looks: Record<WarmupState, StateLook> = {
   not_started: { Icon: CircleDashedIcon, className: 'bg-muted text-muted-foreground' },
-  warming: { Icon: FlameIcon, className: 'bg-orange-50 text-warm' },
-  warm: { Icon: FlameIcon, className: 'bg-emerald-50 text-success [&>svg]:fill-current' },
-  cooled: { Icon: SnowflakeIcon, className: 'bg-sky-50 text-cold' },
+  warming: { Icon: FlameIcon, className: 'bg-orange-50 text-warm dark:bg-warm/15' },
+  warm: { Icon: FlameIcon, className: 'bg-emerald-50 text-success dark:bg-success/15 [&>svg]:fill-current' },
+  cooled: { Icon: SnowflakeIcon, className: 'bg-sky-50 text-cold dark:bg-cold/15' },
   warning: { Icon: TriangleAlertIcon, className: 'bg-destructive/10 text-destructive' },
 }
 

@@ -21,7 +21,7 @@ export const PersonaHeader = ({ persona, portrait, hasMetrics }: PersonaHeaderPr
   return (
     <div className={cn('panel flex flex-col gap-3 px-4 pt-4 @xl/main:px-5', !hasMetrics && 'pb-4')}>
       <div className="flex items-center gap-3 @xl/main:gap-4">
-        <div className={cn('h-16 w-13 shrink-0 overflow-hidden rounded-xl', persona.status === 'paused' && 'opacity-70 grayscale')}>
+        <div className={cn('h-16 w-13 shrink-0 overflow-hidden rounded-xl', persona.status === 'paused' && 'opacity-70 grayscale dark:opacity-90')}>
           <Portrait personaId={persona.id} name={persona.name} file={portrait} className="rounded-xl" />
         </div>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">

@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f8f9fb" />
+    <script>
+      // Antes de a tela aparecer, para ela não piscar em branco. Sem escolha salva, segue o sistema.
+      {
+        let saved = null
+        try { saved = localStorage.getItem('tema') } catch {}
+        if (saved ? saved === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.classList.add('dark')
+          document.querySelector('meta[name="theme-color"]').content = '#0e121a'
+        }
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/src/icon.svg" />
   </head>
   <body>

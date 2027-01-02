@@ -111,7 +111,7 @@ export const PhoneHistory = ({ job, live }: PhoneHistoryProps): ReactNode => {
             key={value}
             value={value}
             size="sm"
-            className="rounded-md! px-2.5! text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+            className="rounded-md! px-2.5! text-muted-foreground hover:text-foreground aria-pressed:bg-background dark:aria-pressed:bg-input aria-pressed:text-foreground aria-pressed:shadow-sm"
           >
             {label}
           </ToggleGroupItem>

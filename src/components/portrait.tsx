@@ -2,12 +2,12 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 const backdrops = [
-  'bg-[#f5eae5] text-[#84563f]',
-  'bg-[#e6edfa] text-[#395e99]',
-  'bg-[#e1f1ed] text-[#246b61]',
-  'bg-[#f6e8ef] text-[#944964]',
-  'bg-[#f6efdf] text-[#846124]',
-  'bg-[#edeafa] text-[#655498]',
+  'bg-[#f5eae5] text-[#84563f] dark:bg-[#3a2a22] dark:text-[#e8bda4]',
+  'bg-[#e6edfa] text-[#395e99] dark:bg-[#1f2d49] dark:text-[#a9c4f5]',
+  'bg-[#e1f1ed] text-[#246b61] dark:bg-[#1a3431] dark:text-[#8fd3c6]',
+  'bg-[#f6e8ef] text-[#944964] dark:bg-[#3a2433] dark:text-[#eeadc8]',
+  'bg-[#f6efdf] text-[#846124] dark:bg-[#352c1a] dark:text-[#e3c583]',
+  'bg-[#edeafa] text-[#655498] dark:bg-[#2c2647] dark:text-[#c5b8f2]',
 ]
 
 interface PortraitProps {

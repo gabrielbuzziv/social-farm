@@ -11,6 +11,7 @@ import { Portrait } from '@/components/portrait'
 import { SoonTag } from '@/components/soon'
 import { useSync } from '@/components/sync-provider'
 import { Button } from '@/components/ui/button'
+import { ThemeButton } from '@/components/theme-button'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel,
   SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarTrigger, useSidebar,
@@ -53,7 +54,7 @@ const PersonaItem = ({ persona }: PersonaItemProps): ReactNode => {
         tooltip={`${name}: ${summary}`}
         render={<Link to={href} aria-current={active ? 'page' : undefined} onClick={() => setOpenMobile(false)} />}
       >
-        <WarmupRing warmup={paused ? null : warmup} className={cn('size-9', paused && 'opacity-60 grayscale')}>
+        <WarmupRing warmup={paused ? null : warmup} className={cn('size-9', paused && 'opacity-60 grayscale dark:opacity-90')}>
           <Portrait personaId={id} name={name} file={portrait} />
         </WarmupRing>
         <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
@@ -101,7 +102,7 @@ const PageLink = ({ page: { href, label, Icon, status, badge } }: PageLinkProps)
 }
 
 const PendingTag = ({ children }: { children: ReactNode }): ReactNode => (
-  <span className="flex items-center gap-1.5 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-warm tabular-nums">{children}</span>
+  <span className="flex items-center gap-1.5 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-warm tabular-nums dark:bg-warm/15">{children}</span>
 )
 
 /** Com a fila rodando, o andamento dela. Parada, quantas contas ainda falta aquecer. */
@@ -200,6 +201,7 @@ export const AppSidebar = ({ navigation: { personas, pendingToday } }: AppSideba
         </SidebarContent>
         <SidebarFooter className="shrink-0 border-t border-sidebar-border px-3 pt-3 pb-2">
           <CoursePromo />
+          <ThemeButton />
           <UpdateButton />
         </SidebarFooter>
         <SidebarRail />

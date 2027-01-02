@@ -82,8 +82,8 @@ export const PhoneScreen = ({ device, className }: PhoneScreenProps): ReactNode 
   const live = url !== null && !lost
   return (
     <figure className={cn('flex flex-col items-center gap-2.5', className)}>
-      <div className="w-full rounded-[2rem] bg-neutral-950 p-1.5 shadow-lg ring-1 shadow-black/10 ring-foreground/10">
-        <div className="aspect-[414/896] overflow-hidden rounded-[1.625rem] bg-neutral-900">
+      <div className="w-full rounded-[2rem] bg-neutral-950 p-1.5 shadow-lg ring-1 shadow-black/10 ring-foreground/10 dark:bg-[#2b3447] dark:shadow-black/40 dark:ring-foreground/20">
+        <div className="aspect-[414/896] overflow-hidden rounded-[1.625rem] bg-neutral-900 dark:bg-black">
           {url && (
             <img
               src={url}

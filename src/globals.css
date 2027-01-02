@@ -10,7 +10,7 @@
   --shadow-card: 0 0 0 1px var(--border), 0 1px 3px #15213a08;
   --shadow-card-hover: 0 0 0 1px var(--input), 0 3px 10px #182a490d;
   --shadow-control: 0 1px 2px #15213a0a;
-  --shadow-dialog: 0 12px 40px -8px #0f172a26, 0 4px 12px -4px #0f172a14;
+  --shadow-dialog: var(--elevation);
   --ease-soft: cubic-bezier(0.2, 0, 0, 1);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -20,6 +20,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  /* No escuro, o azul dos botões não tem contraste para texto. */
+  --text-color-primary: var(--primary-text);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -59,6 +61,7 @@
 
 :root {
   color-scheme: light;
+  --elevation: 0 12px 40px -8px #0f172a26, 0 4px 12px -4px #0f172a14;
   --radius: 0.5rem;
   --background: #f8f9fb;
   --foreground: #191f2d;
@@ -68,6 +71,7 @@
   --popover-foreground: var(--foreground);
   --primary: #315ee7;
   --primary-foreground: #fff;
+  --primary-text: var(--primary);
   --secondary: #eef1f7;
   --secondary-foreground: #38445b;
   --muted: #f1f3f7;
@@ -99,41 +103,44 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.68 0.17 258);
-  --chart-2: oklch(0.8 0.1 254.6);
-  --chart-3: oklch(0.72 0.17 47);
-  --chart-4: oklch(0.74 0.08 240);
-  --chart-5: oklch(0.556 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.922 0 0);
-  --sidebar-primary-foreground: oklch(0.205 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-  --success: oklch(0.78 0.14 162);
-  --warm: oklch(0.72 0.17 47);
-  --cold: oklch(0.74 0.08 240);
-  --attention: oklch(0.8 0.13 75);
+  /* No escuro a sombra precisa ser bem mais forte para aparecer. */
+  --elevation: 0 16px 48px -8px #000000b3, 0 4px 12px -4px #00000080;
+  --background: #0e121a;
+  --foreground: #e8ecf4;
+  --card: #171d29;
+  --card-foreground: var(--foreground);
+  --popover: #1c2331;
+  --popover-foreground: var(--foreground);
+  --primary: #3f6bf0;
+  --primary-foreground: #fff;
+  --primary-text: #8ba7ff;
+  --secondary: #222b3b;
+  --secondary-foreground: #c9d2e3;
+  --muted: #1d2433;
+  --muted-foreground: #9aa5b9;
+  --accent: #1e2a4a;
+  --accent-foreground: #a9c0ff;
+  --destructive: #f2949d;
+  --border: #273043;
+  --input: #354058;
+  --ring: #7c9cff;
+  --chart-1: #5f80e6;
+  --chart-2: #4d68b8;
+  --chart-3: var(--warm);
+  --chart-4: var(--cold);
+  --chart-5: var(--muted-foreground);
+  --sidebar: #121722;
+  --sidebar-foreground: #c9d2e3;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --success: #4fc995;
+  --warm: #f2a35e;
+  --cold: #74b5ee;
+  --attention: #e6b450;
 }
 
 @layer base {
@@ -161,6 +168,7 @@
 @utility photo-edge {
   outline: 1px solid oklch(0 0 0 / 0.1);
   outline-offset: -1px;
+  @variant dark { outline-color: oklch(1 0 0 / 0.1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

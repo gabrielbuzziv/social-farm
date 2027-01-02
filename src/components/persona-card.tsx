@@ -31,7 +31,7 @@ export const PersonaCard = ({ overview, period }: PersonaCardProps): ReactNode =
   return (
     <Card className="group/persona @container/persona relative gap-3.5 p-4 transition-shadow duration-150 focus-within:ring-2 focus-within:ring-ring hover:shadow-card-hover">
       <div className="flex min-h-16 items-center gap-3">
-        <div className={cn('size-14 shrink-0 overflow-hidden rounded-xl', paused && 'opacity-60 grayscale')}>
+        <div className={cn('size-14 shrink-0 overflow-hidden rounded-xl', paused && 'opacity-60 grayscale dark:opacity-90')}>
           <Portrait personaId={persona.id} name={persona.name} file={portrait} className="rounded-xl" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">

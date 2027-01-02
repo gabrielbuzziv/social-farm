@@ -29,7 +29,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-slate-950/30 duration-150 supports-backdrop-filter:backdrop-blur-[2px] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-slate-950/30 dark:bg-black/55 duration-150 supports-backdrop-filter:backdrop-blur-[2px] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -51,7 +51,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-1.5rem)] w-full max-w-[calc(100%-1.5rem)] grid-cols-1 overflow-y-auto has-[>form]:grid-rows-[auto_minmax(0,1fr)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-3xl bg-popover p-5 text-sm text-popover-foreground shadow-dialog duration-150 sm:p-6 outline-none sm:max-w-sm data-nested-dialog-open:after:absolute data-nested-dialog-open:after:inset-0 data-nested-dialog-open:after:rounded-[inherit] data-nested-dialog-open:after:bg-black/10 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-1.5 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-top-1",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-1.5rem)] w-full max-w-[calc(100%-1.5rem)] grid-cols-1 overflow-y-auto has-[>form]:grid-rows-[auto_minmax(0,1fr)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-3xl bg-popover p-5 text-sm text-popover-foreground shadow-dialog dark:ring-1 dark:ring-input duration-150 sm:p-6 outline-none sm:max-w-sm data-nested-dialog-open:after:absolute data-nested-dialog-open:after:inset-0 data-nested-dialog-open:after:rounded-[inherit] data-nested-dialog-open:after:bg-black/10 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-1.5 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-top-1",
           className
         )}
         {...props}

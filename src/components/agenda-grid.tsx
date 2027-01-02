@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import type { AgendaDay, AgendaRow } from '@/server/screens'
 
 const looks = {
-  warm: 'bg-orange-50 text-warm',
+  warm: 'bg-orange-50 text-warm dark:bg-warm/15',
   warning: 'bg-destructive/10 text-destructive',
   post: 'bg-accent text-accent-foreground',
 } as const

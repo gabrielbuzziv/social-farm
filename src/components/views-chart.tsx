@@ -77,8 +77,8 @@ export const ViewsChart = ({ videos, median }: ViewsChartProps): ReactNode => {
         <ChartContainer config={config} className="aspect-auto h-56 w-full">
           <BarChart accessibilityLayer={false} data={points} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} syncWithTicks />
-            <XAxis dataKey="video.id" tickFormatter={(id: string) => dates.get(id) ?? ''} tickLine={false} axisLine={false} tickMargin={8} minTickGap={40} />
-            <YAxis domain={[0, ceiling]} ticks={axisTicks(ceiling)} tickFormatter={formatCount} tickLine={false} axisLine={false} width={48} />
+            <XAxis dataKey="video.id" tickFormatter={(id: string) => dates.get(id) ?? ''} tick={{ fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} tickMargin={8} minTickGap={40} />
+            <YAxis domain={[0, ceiling]} ticks={axisTicks(ceiling)} tickFormatter={formatCount} tick={{ fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} width={48} />
             <ChartTooltip content={<VideoTooltip />} isAnimationActive={false} />
             <Bar dataKey="height" maxBarSize={56} isAnimationActive={false} shape={VideoBar} />
             <ReferenceLine y={median} stroke="var(--foreground)" strokeDasharray="4 4" />
