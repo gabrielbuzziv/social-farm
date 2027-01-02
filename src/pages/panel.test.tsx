@@ -3,7 +3,7 @@ import '@/test/dom'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { type BoundFunctions, type queries, render, screen, waitFor, within } from '@testing-library/react'
+import { type BoundFunctions, cleanup, type queries, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
@@ -61,7 +61,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   vi.stubGlobal('scrollTo', vi.fn())
   personas.clear()
-  getDb().exec("DELETE FROM personas; DELETE FROM devices; INSERT INTO devices (id, name, system) VALUES (1, 'iPhone', 'ios')")
+  getDb().exec("DELETE FROM personas; DELETE FROM schedules; DELETE FROM devices; INSERT INTO devices (id, name, system) VALUES (1, 'iPhone', 'ios')")
 })
 afterAll(() => {
   getDb().close()
@@ -282,6 +282,86 @@ describe('Agenda', () => {
     expect(screen.queryByText(/^15 min$/)).toBeNull()
     await user.click(screen.getByRole('link', { name: 'Esta semana' }))
     expect(await screen.findByText(formatWeek(thisWeek))).toBeVisible()
+  })
+})
+
+describe('agendar aquecimento', () => {
+  const schedules = () => store.listSchedules()
+
+  it('agenda com as contas que faltam já marcadas e mostra o próximo horário', async () => {
+    const user = userEvent.setup()
+    const ana = link('Ana')
+    store.setMarkedWarm(link('Bia'), daysAgo(1))
+    await open('/agenda')
+    await user.click(screen.getByRole('button', { name: 'Agendar aquecimento' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('checkbox', { name: /Ana/ })).toBeChecked()
+    expect(dialog.getByRole('checkbox', { name: /Bia/ })).not.toBeChecked()
+    await user.click(dialog.getByRole('button', { name: 'Dom' }))
+    await user.click(dialog.getByRole('button', { name: 'Sáb' }))
+    await user.click(dialog.getByRole('button', { name: 'Outro horário' }))
+    expect(dialog.queryByRole('button', { name: 'Outro horário' })).toBeNull()
+    await user.click(dialog.getByRole('button', { name: 'Agendar' }))
+    const list = within(await screen.findByRole('region', { name: 'Aquecimento automático' }))
+    expect(list.getByRole('heading', { name: 'De segunda a sexta, às 09:00 e 15:00' })).toBeVisible()
+    expect(list.getByText('1 conta · 10 a 15 min cada · GPT')).toBeVisible()
+    expect(list.getByText(/^Próximo/)).toBeVisible()
+    expect(schedules()).toMatchObject([{ days: [1, 2, 3, 4, 5], times: ['09:00', '15:00'], ids: [ana], maxMinutes: 15, enabled: true }])
+  })
+
+  it('aponta o que falta e não salva', async () => {
+    const user = userEvent.setup()
+    link('Ana')
+    await open('/agenda')
+    await user.click(screen.getByRole('button', { name: 'Agendar aquecimento' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.clear(dialog.getByLabelText('1º horário'))
+    await user.click(dialog.getByRole('checkbox', { name: /Ana/ }))
+    await user.click(dialog.getByRole('button', { name: 'Agendar' }))
+    expect(await dialog.findByText('Preencha o horário.')).toBeVisible()
+    expect(dialog.getByText('Selecione pelo menos uma conta.')).toBeVisible()
+    expect(schedules()).toEqual([])
+  })
+
+  it('pausa, edita e exclui', async () => {
+    const user = userEvent.setup()
+    const settings = { days: [1], times: ['09:00'], ids: [link('Ana')], agent: 'claude' as const, minutes: 12, maxMinutes: null, prompt: 'Receitas' }
+    store.saveSchedule(null, settings)
+    await open('/agenda')
+    await user.click(screen.getByRole('switch', { name: 'Segunda, às 09:00' }))
+    expect(await screen.findByText('Pausado')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Editar: Segunda, às 09:00' }))
+    await user.click(screen.getByRole('button', { name: 'Qua' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByRole('heading', { name: 'Segunda e quarta, às 09:00' })).toBeVisible()
+    expect(schedules()).toMatchObject([{ ...settings, days: [1, 3], enabled: false }])
+    await user.click(screen.getByRole('button', { name: /^Excluir: / }))
+    await user.click(await screen.findByRole('button', { name: 'Excluir agendamento' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Aquecimento automático' })).toBeNull())
+    expect(schedules()).toEqual([])
+  })
+
+  it('avisa em Hoje e na Agenda o horário que não rodou, até dispensar', async () => {
+    const user = userEvent.setup()
+    const id = store.saveSchedule(null, { days: [1], times: ['09:00'], ids: [link('Ana')], agent: 'codex', minutes: 10, maxMinutes: null, prompt: 'Receitas' })
+    store.reachSchedule(id, daysAgo(0), nowInSeconds())
+    store.updateScheduleRun(store.listWaitingRuns()[0]!.id, { status: 'missed', detail: 'O Mac estava dormindo.' })
+    await open('/agenda')
+    expect(screen.getByText('O aquecimento de hoje às 12:00 não rodou')).toBeVisible()
+    cleanup()
+    await open('/')
+    expect(screen.getByText('O Mac estava dormindo.')).toBeVisible()
+    expect(screen.getByRole('link', { name: /^Automático/ })).toHaveAttribute('href', '/agenda')
+    await user.click(screen.getByRole('button', { name: 'Dispensar' }))
+    await waitFor(() => expect(screen.queryByText('O Mac estava dormindo.')).toBeNull())
+  })
+
+  it('sem aparelho, leva ao cadastro', async () => {
+    link('Ana')
+    getDb().exec('DELETE FROM devices')
+    await open('/agenda')
+    expect(screen.getByRole('link', { name: 'Conectar aparelho' })).toHaveAttribute('href', '/aparelhos')
+    expect(screen.queryByRole('button', { name: 'Agendar aquecimento' })).toBeNull()
   })
 })
 

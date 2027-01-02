@@ -1,13 +1,14 @@
 import { nowInSeconds } from '@/lib/dates'
 import type { Platform } from '@/lib/platform'
+import { retryRun } from '@/server/scheduler'
 import { inTransaction } from '@/server/db'
 import { pinDefaultIphone } from '@/server/devices'
 import { removeMedia, savePhoto } from '@/server/media'
 import { type Result, failure, success } from '@/lib/result'
 import {
-  deleteAccount, deleteDevice, deletePersona, deletePhoto, deleteWarmup, findAccountOwner, getAccount, getDevice, getPersona,
-  insertAccount, insertDevice, insertPersona, insertPhoto, insertWarmup, listDevices, listPhotos, renameDevice, setAccountDevice,
-  setDeviceAccounts, setMainPhoto, setMarkedWarm, updatePersona, updateWarmup, updateWarmupRule,
+  deleteAccount, deleteDevice, deletePersona, deletePhoto, deleteSchedule, deleteWarmup, dismissScheduleRun, findAccountOwner, getAccount,
+  getDevice, getPersona, getSchedule, insertAccount, insertDevice, insertPersona, insertPhoto, insertWarmup, listDevices, listPhotos,
+  renameDevice, saveSchedule, setAccountDevice, setDeviceAccounts, setMainPhoto, setMarkedWarm, setScheduleEnabled, updatePersona, updateWarmup, updateWarmupRule,
 } from '@/server/store'
 import { type UpdateStatus, checkUpdate, startUpdate } from '@/server/update'
 import { validate } from '@/server/validate'
@@ -17,11 +18,13 @@ import { idSchema } from '@/schemas/id'
 import {
   type EditPersonaInput, type NewPersonaInput, type NewPhotosInput, editPersonaSchema, newPersonaSchema, newPhotosSchema,
 } from '@/schemas/persona'
+import { type ScheduleInput, scheduleSchema } from '@/schemas/schedule'
 import { type SaveWarmupInput, type WarmupRuleInput, saveWarmupSchema, warmupRuleSchema } from '@/schemas/warmup'
 
 const PERSONA_GONE = 'Essa persona não existe mais.'
 const PHOTO_GONE = 'Essa foto não existe mais.'
 const DEVICE_GONE = 'Esse aparelho não existe mais.'
+const SCHEDULE_GONE = 'Esse agendamento não existe mais.'
 
 /** Salva todas as fotos ou nenhuma. */
 const savePhotos = async (photos: File[]): Promise<Result<string[]>> => {
@@ -185,6 +188,34 @@ export const updateWarmupRuleAction = async (input: WarmupRuleInput): Promise<Re
   const rule = validate(warmupRuleSchema, input)
   if (!rule.ok) return rule
   updateWarmupRule(rule.value)
+  return success(null)
+}
+
+export const saveScheduleAction = async (input: ScheduleInput): Promise<Result<null>> => {
+  const fields = validate(scheduleSchema, input)
+  if (!fields.ok) return fields
+  const { id, maxMinutes = null, ...settings } = fields.value
+  if (settings.ids.some((accountId) => !getAccount(accountId))) return failure('Uma das contas não existe mais. Abra o agendamento de novo.', 'ids')
+  if (id !== null && !getSchedule(id)) return failure(SCHEDULE_GONE)
+  saveSchedule(id, { ...settings, maxMinutes })
+  return success(null)
+}
+
+export const setScheduleEnabledAction = async (id: number, enabled: boolean): Promise<Result<null>> => {
+  if (!getSchedule(idSchema.parse(id))) return failure(SCHEDULE_GONE)
+  setScheduleEnabled(id, enabled === true)
+  return success(null)
+}
+
+export const deleteScheduleAction = async (id: number): Promise<Result<null>> => {
+  deleteSchedule(idSchema.parse(id))
+  return success(null)
+}
+
+export const retryRunAction = async (id: number): Promise<Result<null>> => retryRun(idSchema.parse(id))
+
+export const dismissRunAction = async (id: number): Promise<Result<null>> => {
+  dismissScheduleRun(idSchema.parse(id))
   return success(null)
 }
 

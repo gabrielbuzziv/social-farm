@@ -23,6 +23,12 @@ export interface WarmupBoard {
 // Quem precisa de atenção aparece primeiro.
 const urgency: Record<WarmupState, number> = { warning: 0, cooled: 1, not_started: 2, warming: 3, warm: 4 }
 
+const NO_DEADLINE = '9999-12-31'
+
+/** Quem esfria antes vem primeiro. */
+export const byDeadline = (a: WarmupOverview, b: WarmupOverview): number =>
+  (a.assessment.coolDay ?? NO_DEADLINE).localeCompare(b.assessment.coolDay ?? NO_DEADLINE)
+
 export const listWarmups = (): WarmupBoard => {
   const rule = getWarmupRule()
   const sessions = Map.groupBy(listWarmupSessions(), ({ accountId }) => accountId)

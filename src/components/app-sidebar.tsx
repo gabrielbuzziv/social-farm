@@ -8,7 +8,6 @@ import { LiveDot } from '@/components/live-dot'
 import { NewPersona } from '@/components/new-persona'
 import { usePhoneQueue } from '@/components/phone-queue'
 import { Portrait } from '@/components/portrait'
-import { SoonTag } from '@/components/soon'
 import { useSync } from '@/components/sync-provider'
 import { Button } from '@/components/ui/button'
 import {
@@ -156,7 +155,7 @@ export const AppSidebar = ({ navigation: { personas, pendingToday } }: AppSideba
   const pages: PageItem[] = [
     { href: '/', label: 'Hoje', Icon: ListChecksIcon, ...useTodayStatus(pendingToday) },
     { href: '/contas', label: 'Contas', Icon: UsersRoundIcon },
-    { href: '/agenda', label: 'Agenda', Icon: CalendarDaysIcon, status: 'em breve', badge: <SoonTag /> },
+    { href: '/agenda', label: 'Agenda', Icon: CalendarDaysIcon },
     { href: '/desempenho', label: 'Desempenho', Icon: ChartNoAxesColumnIcon },
     { href: '/aparelhos', label: 'Aparelhos', Icon: SmartphoneIcon },
   ]

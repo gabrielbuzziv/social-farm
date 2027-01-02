@@ -1,16 +1,17 @@
-import { FlameIcon, type LucideIcon, TriangleAlertIcon, VideoIcon } from 'lucide-react'
+import { ClockIcon, FlameIcon, type LucideIcon, TriangleAlertIcon, VideoIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AccountName } from '@/components/account-name'
 import { Portrait } from '@/components/portrait'
 import { SoonTag } from '@/components/soon'
 import { fromDay, toDay } from '@/lib/dates'
-import { formatDay, formatMinutes, formatShortWeekday, pluralize } from '@/lib/format'
+import { formatDay, formatMinutes, formatShortWeekday, formatTime, pluralize } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { AgendaDay, AgendaRow } from '@/server/screens'
 
 const looks = {
   warm: 'bg-orange-50 text-warm',
+  planned: 'bg-card text-warm inset-ring inset-ring-warm/30',
   warning: 'bg-destructive/10 text-destructive',
   post: 'bg-accent text-accent-foreground',
 } as const
@@ -37,7 +38,7 @@ interface DayCellProps {
   today: string
 }
 
-const DayCell = ({ entry: { day, minutes, hasWarning, posts }, today }: DayCellProps): ReactNode => (
+const DayCell = ({ entry: { day, minutes, hasWarning, posts, planned }, today }: DayCellProps): ReactNode => (
   <td className={cn('h-14 border-l px-1.5 py-2 align-middle', day === today && 'bg-accent/40')}>
     <div className="flex flex-col gap-1">
       {minutes > 0 && (
@@ -46,6 +47,7 @@ const DayCell = ({ entry: { day, minutes, hasWarning, posts }, today }: DayCellP
         </Entry>
       )}
       {posts > 0 && <Entry look="post" Icon={VideoIcon}><span className="sr-only">Postou </span>{pluralize(posts, 'vídeo', 'vídeos')}</Entry>}
+      {planned.map((at) => <Entry key={at} look="planned" Icon={ClockIcon}><span className="sr-only">Aquecimento marcado para </span>{formatTime(at)}</Entry>)}
       {day > today && <EmptySlot />}
     </div>
   </td>
@@ -54,6 +56,7 @@ const DayCell = ({ entry: { day, minutes, hasWarning, posts }, today }: DayCellP
 const Legend = (): ReactNode => (
   <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
     <li className="flex items-center gap-1.5"><FlameIcon aria-hidden className="size-4 text-warm" />Aquecimento</li>
+    <li className="flex items-center gap-1.5"><ClockIcon aria-hidden className="size-4 text-warm" />Aquecimento agendado</li>
     <li className="flex items-center gap-1.5"><VideoIcon aria-hidden className="size-4 text-accent-foreground" />Vídeo postado no TikTok</li>
     <li className="flex items-center gap-2"><EmptySlot className="h-4 w-6 rounded-sm" />Postagem agendada<SoonTag /></li>
   </ul>

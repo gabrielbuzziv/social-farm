@@ -98,4 +98,35 @@ describe('telas', () => {
       [15, false, 0], [0, false, 0], [0, false, 2], [0, false, 0], [0, false, 0], [0, false, 0], [20, true, 0],
     ])
   })
+
+  it('na Agenda, marca os aquecimentos por vir só de quem vai poder aquecer', () => {
+    const sunday = startOfWeek(today)
+    const wednesday = addDays(sunday, 3)
+    const noon = new Date(wednesday.getFullYear(), wednesday.getMonth(), wednesday.getDate(), 12)
+    const personaId = store.insertPersona('Gil', '')
+    const [free, limited, warm] = ['gil', 'gil.hoje', 'gil.pronto'].map((handle) => store.insertAccount(personaId, handle)) as [number, number, number]
+    for (const hour of [9, 10]) store.insertWarmup(limited, { ...entry, startedAt: new Date().setHours(hour, 0, 0, 0) / 1000 })
+    store.setMarkedWarm(warm, daysAgo(0))
+    const settings = { days: [0, 1, 2, 3, 4, 5, 6], ids: [free, limited, warm], agent: 'codex', minutes: 10, maxMinutes: null, prompt: 'Receitas' } as const
+    const id = store.saveSchedule(null, { ...settings, days: [...settings.days], ids: [...settings.ids], times: ['20:00', '09:00'] })
+    const counts = (accountId: number, week: Date, now: Date): number[] =>
+      agendaScreen(week, now).rows.find(({ account }) => account.id === accountId)?.days.map(({ planned }) => planned.length) ?? []
+
+    expect(counts(free, sunday, noon)).toEqual([0, 0, 0, 1, 2, 2, 2])
+    expect(counts(free, addDays(sunday, 7), noon)).toEqual([2, 2, 2, 2, 2, 2, 2])
+    expect(counts(free, addDays(sunday, -7), noon)).toEqual([0, 0, 0, 0, 0, 0, 0])
+    // Quem já fez as duas sessões de hoje volta amanhã; quem já aqueceu, não.
+    expect(counts(limited, sunday, new Date(today.getTime() + 1))[today.getDay()] ?? 0).toBe(0)
+    expect(counts(limited, startOfWeek(addDays(today, 7)), new Date())).toEqual([2, 2, 2, 2, 2, 2, 2])
+    expect(counts(warm, addDays(sunday, 7), noon)).toEqual([0, 0, 0, 0, 0, 0, 0])
+
+    expect(agendaScreen(sunday, noon).schedules[0]?.nextAt).toBe(noon.getTime() / 1000 + 8 * 3600)
+    expect(todayScreen(noon).nextRunAt).toBe(noon.getTime() / 1000 + 8 * 3600)
+    store.setScheduleEnabled(id, false)
+    expect(counts(free, addDays(sunday, 7), noon)).toEqual([0, 0, 0, 0, 0, 0, 0])
+    expect(todayScreen(noon).nextRunAt).toBeNull()
+    store.deletePersona(personaId)
+    expect(store.getSchedule(id)?.ids).toEqual([])
+    store.deleteSchedule(id)
+  })
 })

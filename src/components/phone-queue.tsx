@@ -84,8 +84,8 @@ export const PhoneQueueProvider = ({ children }: PhoneQueueProviderProps): React
       if (!result.ok) return
       const next = result.value.batch
       setBatch(next)
-      // Uma sessão terminou: os números de aquecimento da página mudaram.
-      if (active && (!next?.active || countDone(next.jobs) !== completed)) void revalidate()
+      // Uma sessão terminou ou a agenda abriu uma fila: os dados da página mudaram.
+      if (active !== (next?.active ?? false) || (next?.active && countDone(next.jobs) !== completed)) void revalidate()
     }
     void read()
     const timer = setInterval(() => void read(), active ? ACTIVE_INTERVAL_MS : IDLE_INTERVAL_MS)

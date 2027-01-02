@@ -20,7 +20,7 @@ import { listWarmups, type WarmupOverview } from '@/server/warmup-overview'
 import { insertWarmup } from '@/server/store'
 import { phoneSessionSchema } from '@/schemas/iphone'
 import { warmupEntrySchema } from '@/schemas/warmup'
-import { phoneOfflineDelays, phoneRetryDelays, type PhoneAccount, type PhoneBatch, type PhoneJob, type PhoneProgress } from '@/lib/iphone'
+import { DAILY_LIMIT, DAILY_SESSIONS, phoneOfflineDelays, phoneRetryDelays, type PhoneAccount, type PhoneBatch, type PhoneJob, type PhoneProgress } from '@/lib/iphone'
 
 export const env = (): NodeJS.ProcessEnv => ({
   ...process.env,
@@ -85,8 +85,8 @@ export const phoneAccount = ({ account, persona, device, sessions, assessment }:
         ? 'Aviso recente'
         : assessment.state === 'warm'
           ? 'Já aquecida'
-          : today >= 2
-            ? 'Limite diário'
+          : today >= DAILY_SESSIONS
+            ? DAILY_LIMIT
             : device ? '' : 'Sem aparelho'
   return { id: account.id, platform: account.platform, handle: account.handle, reason, today, device }
 }
@@ -140,7 +140,8 @@ const progress = (job: PhoneJob): PhoneProgress | undefined => {
 }
 // A ponte também usa 'stop' para bloquear o perfil errado. Só o painel interrompe a fila inteira.
 const stopFile = (batch: PhoneBatch): string => path.join(folder(batch.jobs[0]!), 'stop-batch')
-const stopped = (batch: PhoneBatch): boolean => existsSync(stopFile(batch))
+/** A pessoa clicou em Parar fila. Continua valendo depois que a fila termina, até ela ser retomada. */
+export const stopped = (batch: PhoneBatch): boolean => existsSync(stopFile(batch))
 
 /** Sem sinal por este tempo e sem o processo, a fila morreu. */
 const SILENCE_MS = 30_000
@@ -234,6 +235,20 @@ export const latestBatch = (): PhoneBatch | null => {
   }
   batch.resumable = !batch.active && batch.jobs.some((j) => j.status !== 'done' && !j.progress?.warning)
   return batch
+}
+
+/** O que impede começar algo no celular agora. Ele faz uma coisa por vez. Vazio quando está livre. */
+export const phoneBusy = (): string => (latestBatch()?.active ? 'Outra fila em uso.' : '')
+
+const ensurePhoneFree = (): void => {
+  const busy = phoneBusy()
+  if (busy) throw Error(`${busy} Espere terminar ou pare a fila.`)
+}
+
+/** Uma fila qualquer, como ficou gravada. Só a mais recente pode estar ativa. */
+export const findBatch = (id: string): PhoneBatch | null => {
+  const row = db().prepare('SELECT payload FROM phone_batches WHERE id=?').get(id)
+  return row ? JSON.parse(String(row.payload)) : null
 }
 
 export const controlBatch = (id: string, action: 'stop' | 'approve' | 'skip', suggestion?: string): void => {
@@ -361,7 +376,7 @@ const unplugged = (detail: string): Error => new Error(detail, { cause: 'unplugg
 const connectionFailure = /stream disconnected|connection (?:reset|closed|refused|timed out)|network error|error sending request|request timed out|overloaded|high demand|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|unexpected status 5\d\d\b|API Error: 5\d\d\b|unable to connect to API(?!: SSL|: self)|connection error/i
 
 /** Evita abrir a IA, e gastar tentativas da conta, com o aparelho desconectado ou bloqueado. */
-const checkPhone = async ({ device }: PhoneJob): Promise<void> => {
+export const checkPhone = async ({ device }: Pick<PhoneJob, 'device'>): Promise<void> => {
   let output = ''
   try {
     output = (await runDevice(device, ['read'], 30_000)).stdout
@@ -690,6 +705,7 @@ export const resumeBatch = async (id: string): Promise<void> => {
   // Lê de novo: a fila pode ter mudado durante a conferência.
   const batch = latestBatch()
   if (!batch || batch.id !== id || !batch.resumable) throw Error('Esta fila não pode ser retomada.')
+  ensurePhoneFree()
   for (const job of batch.jobs) {
     if (job.status === 'done' || job.progress?.warning) continue
     job.status = 'queued'
@@ -711,7 +727,7 @@ export const startBatch = async (
 ): Promise<PhoneBatch> => {
   if (!phoneSessionSchema.safeParse({ ids, minutes, maxMinutes, prompt, agent }).success)
     throw Error('Seleção ou duração inválida.')
-  if (latestBatch()?.active) throw Error('Já existe uma fila em uso. Espere terminar ou pare a fila.')
+  ensurePhoneFree()
   const options = listWarmups().warmups.map(phoneAccount)
   const jobs = ids.map((accountId): PhoneJob => {
     const account = options.find((a) => a.id === accountId)
@@ -720,7 +736,7 @@ export const startBatch = async (
     return { id: randomUUID(), accountId, platform: account.platform, handle: account.handle, device: account.device, minutes: duration, status: 'queued', detail: '' }
   })
   await checkTools(agent, jobs.map((j) => j.device.system))
-  if (latestBatch()?.active) throw Error('Já existe uma fila em uso. Espere terminar ou pare a fila.')
+  ensurePhoneFree()
   const batch: PhoneBatch = {
     id: randomUUID(),
     created: Date.now(),

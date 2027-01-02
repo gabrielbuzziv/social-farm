@@ -2,6 +2,7 @@ import { getDb, inTransaction } from '@/server/db'
 import { nowInSeconds } from '@/lib/dates'
 import type { Device } from '@/lib/device'
 import type { Platform } from '@/lib/platform'
+import type { Schedule, ScheduleRun, ScheduleSettings } from '@/lib/schedule'
 import type { TikTokProfile, TikTokVideo } from '@/server/tiktok'
 import type {
   Account, FollowerSnapshot, Persona, PersonaStatus, Photo, Video, WarmupEntry, WarmupRule, WarmupSession,
@@ -273,4 +274,106 @@ export const listVideosWithCover = (accountId: number): Set<string> =>
   new Set(
     all<{ id: string }>('SELECT id FROM videos WHERE account_id = ? AND cover_file IS NOT NULL', accountId)
       .map(({ id }) => id),
+  )
+
+const SCHEDULE_QUERY = `
+  SELECT id, days, times, agent, minutes, max_minutes AS maxMinutes, prompt, enabled, checked_at AS checkedAt,
+    (SELECT json_group_array(account_id) FROM schedule_accounts WHERE schedule_id = schedules.id) AS ids
+  FROM schedules
+`
+
+interface ScheduleRow extends Omit<Schedule, 'days' | 'times' | 'ids' | 'enabled'> {
+  days: string
+  times: string
+  ids: string
+  enabled: number
+}
+
+const toSchedule = ({ days, times, ids, enabled, ...row }: ScheduleRow): Schedule => ({
+  ...row, days: JSON.parse(days), times: JSON.parse(times), ids: JSON.parse(ids), enabled: enabled === 1,
+})
+
+export const listSchedules = (): Schedule[] => all<ScheduleRow>(`${SCHEDULE_QUERY} ORDER BY id`).map(toSchedule)
+
+export const getSchedule = (id: number): Schedule | null => {
+  const row = one<ScheduleRow>(`${SCHEDULE_QUERY} WHERE id = ?`, id)
+  return row && toSchedule(row)
+}
+
+/** O agendamento novo ou mudado vale daqui para a frente: nem os horários que passaram nem o que esperava começam depois. */
+export const saveSchedule = (id: number | null, { ids, days, times, agent, minutes, maxMinutes, prompt }: ScheduleSettings): number =>
+  inTransaction(() => {
+    const db = getDb()
+    const values = [JSON.stringify(days), JSON.stringify(times), agent, minutes, maxMinutes, prompt, nowInSeconds()]
+    const scheduleId = id ?? Number(
+      db.prepare('INSERT INTO schedules (days, times, agent, minutes, max_minutes, prompt, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(...values).lastInsertRowid,
+    )
+    if (id !== null) {
+      db.prepare('UPDATE schedules SET days = ?, times = ?, agent = ?, minutes = ?, max_minutes = ?, prompt = ?, checked_at = ? WHERE id = ?')
+        .run(...values, id)
+      db.prepare("DELETE FROM schedule_runs WHERE schedule_id = ? AND status = 'waiting'").run(id)
+      db.prepare('DELETE FROM schedule_accounts WHERE schedule_id = ?').run(id)
+    }
+    for (const accountId of ids) db.prepare('INSERT INTO schedule_accounts (schedule_id, account_id) VALUES (?, ?)').run(scheduleId, accountId)
+    return scheduleId
+  })
+
+/** Ao religar, os horários que passaram com o agendamento pausado não contam. */
+export const setScheduleEnabled = (id: number, enabled: boolean): void => {
+  inTransaction(() => {
+    getDb().prepare('UPDATE schedules SET enabled = ?, checked_at = ? WHERE id = ?').run(Number(enabled), nowInSeconds(), id)
+    getDb().prepare("DELETE FROM schedule_runs WHERE schedule_id = ? AND status = 'waiting'").run(id)
+  })
+}
+
+export const deleteSchedule = (id: number): void => {
+  getDb().prepare('DELETE FROM schedules WHERE id = ?').run(id)
+}
+
+const RUN_QUERY = `
+  SELECT id, schedule_id AS scheduleId, due_at AS dueAt, status, batch_id AS batchId, done, total, detail FROM schedule_runs
+`
+
+export const getScheduleRun = (id: number): ScheduleRun | null => one<ScheduleRun>(`${RUN_QUERY} WHERE id = ?`, id)
+
+export const listWaitingRuns = (): ScheduleRun[] => all<ScheduleRun>(`${RUN_QUERY} WHERE status = 'waiting' ORDER BY due_at, id`)
+
+/** As que ainda rodam e a da fila mais recente, que pode ter sido retomada. */
+export const listRunsOfBatches = (latestBatchId: string): ScheduleRun[] =>
+  all<ScheduleRun>(`${RUN_QUERY} WHERE batch_id IS NOT NULL AND (status = 'running' OR batch_id = ?) ORDER BY id`, latestBatchId)
+
+/** O horário mais recente de cada agendamento. */
+export const listLatestRuns = (): ScheduleRun[] =>
+  all<ScheduleRun>(`${RUN_QUERY} WHERE id IN (SELECT MAX(id) FROM schedule_runs GROUP BY schedule_id) ORDER BY due_at DESC, id DESC`)
+
+/** Registra que um horário chegou. Se o anterior do mesmo agendamento ainda esperava, só o novo faz sentido. */
+export const reachSchedule = (scheduleId: number, dueAt: number | null, checkedAt: number): void => {
+  inTransaction(() => {
+    const db = getDb()
+    db.prepare('UPDATE schedules SET checked_at = ? WHERE id = ?').run(checkedAt, scheduleId)
+    if (dueAt === null) return
+    db.prepare("UPDATE schedule_runs SET status = 'missed', detail = 'O horário seguinte chegou antes.' WHERE schedule_id = ? AND status = 'waiting'")
+      .run(scheduleId)
+    db.prepare('INSERT INTO schedule_runs (schedule_id, due_at) VALUES (?, ?) ON CONFLICT DO NOTHING').run(scheduleId, dueAt)
+  })
+}
+
+export type RunUpdate = Pick<ScheduleRun, 'status' | 'detail'> & Partial<Pick<ScheduleRun, 'batchId' | 'done' | 'total'>>
+
+export const updateScheduleRun = (id: number, { status, detail, batchId = null, done = 0, total = 0 }: RunUpdate): void => {
+  getDb().prepare('UPDATE schedule_runs SET status = ?, detail = ?, batch_id = ?, done = ?, total = ? WHERE id = ?')
+    .run(status, detail, batchId, done, total, id)
+}
+
+export const dismissScheduleRun = (id: number): void => {
+  getDb().prepare('UPDATE schedule_runs SET dismissed = 1 WHERE id = ?').run(id)
+}
+
+/** O último horário perdido ou com falha desde `since`, se o agendamento não rodou bem depois e ninguém dispensou o aviso. */
+export const latestScheduleAlert = (since: number): ScheduleRun | null =>
+  one<ScheduleRun>(
+    `${RUN_QUERY} WHERE id IN (SELECT MAX(id) FROM schedule_runs WHERE status <> 'waiting' GROUP BY schedule_id)
+       AND status IN ('missed', 'failed') AND dismissed = 0 AND due_at >= ? ORDER BY due_at DESC, id DESC LIMIT 1`,
+    since,
   )

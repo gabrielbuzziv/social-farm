@@ -89,10 +89,10 @@ describe('barra lateral', () => {
     expect(screen.queryByText(/falta/)).toBeNull()
   })
 
-  it('já tem o lugar da agenda, marcado como em breve', () => {
+  it('leva à agenda', () => {
     show('/agenda')
     const agenda = screen.getByRole('link', { name: /^Agenda/ })
-    expect(agenda).toHaveTextContent('Em breve')
+    expect(agenda).not.toHaveTextContent('Em breve')
     expect(agenda).toHaveAttribute('href', '/agenda')
     expect(current()).toEqual(['/agenda'])
   })

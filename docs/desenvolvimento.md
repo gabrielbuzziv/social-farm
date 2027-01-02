@@ -32,6 +32,7 @@ Os formulários usam React Hook Form e as regras são do Zod. Cada regra é escr
 | `warmup.ts` | Aquecimento registrado na tela ou pela API, e a regra de aquecimento |
 | `iphone.ts` | Sessão no celular |
 | `device.ts` | Aparelho e as contas dele |
+| `schedule.ts` | Aquecimento agendado |
 
 Para criar um formulário:
 
@@ -48,6 +49,24 @@ O agendamento de postagens ainda não existe, mas já tem lugar na tela. O selo 
 | **Hoje**, em **Prontas para postar** | As postagens do dia |
 | **Agenda** | A postagem no dia marcado. As vagas tracejadas são o `EmptySlot` de `src/components/agenda-grid.tsx` |
 | Cartão da conta aquecida, na página da persona | O agendamento já com a conta escolhida |
+
+## Aquecimento agendado
+
+Não há processo à parte: `vite.config.ts` chama `runSchedules`, de `src/server/scheduler.ts`, quando o painel abre e a cada 30 segundos. Isso só acontece com `UGC_PAINEL`, que `scripts/painel.mjs` define em `pnpm dev` e `pnpm start`. Testes e um `vite` avulso não abrem sessões.
+
+Cada horário que chega vira uma linha em `schedule_runs`:
+
+| Situação | Quando |
+| --- | --- |
+| `waiting` | O celular não respondeu ou está ocupado. Tenta de novo a cada conferência |
+| `running` | A fila abriu, pelo mesmo `startBatch` de **Aquecer contas** |
+| `done`, `failed` | A fila terminou. Se a pessoa retomar a fila, volta para `running` |
+| `missed` | Não começou em `LATE_LIMIT_MINUTES` |
+| `skipped` | Ninguém podia aquecer ou a pessoa parou a fila |
+
+As contas são escolhidas na hora, com a regra de `phoneAccount`. `phoneBusy`, em `src/server/iphone-runner.ts`, é o único lugar que diz se o celular está livre.
+
+Para testar sem esperar o relógio nem tocar no celular, passe `now`, `start`, `checkDevice` e `notify` para `runSchedules`, como em `src/server/scheduler.test.ts`.
 
 ## iPhone e Android
 

@@ -1,19 +1,22 @@
-import { CircleCheckIcon, SmartphoneIcon, UserRoundPlusIcon, UsersRoundIcon } from 'lucide-react'
+import { CircleCheckIcon, ClockIcon, SmartphoneIcon, UserRoundPlusIcon, UsersRoundIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useLoaderData } from 'react-router'
+import { Link, useLoaderData } from 'react-router'
 import { LinkButton } from '@/components/link-button'
 import { NewPersona } from '@/components/new-persona'
 import { Page } from '@/components/page'
 import { usePhoneQueue } from '@/components/phone-queue'
 import { StartPhoneSession } from '@/components/phone-session'
 import { PhoneStatus } from '@/components/phone-status'
+import { ScheduleAlert } from '@/components/schedule-alert'
 import { Section } from '@/components/section'
 import { SchedulePost } from '@/components/soon'
 import { DoneRow, PendingRow, ReadyRow, WarningRow } from '@/components/today-rows'
 import { Card } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { useRefresh } from '@/hooks/use-refresh'
 import { formatWeekday, pluralize } from '@/lib/format'
 import { needsAttention, openJob } from '@/lib/iphone'
+import { describeWhen } from '@/lib/schedule'
 import { needsWarmupToday } from '@/lib/warmup'
 import type { TodayScreen } from '@/server/screens'
 
@@ -60,9 +63,16 @@ const WarmUp = ({ sessionAccounts, devices }: Pick<TodayScreen, 'sessionAccounts
     : <StartPhoneSession accounts={sessionAccounts} selected={selected} label="Aquecer contas" variant="outline" />
 }
 
+const NextRun = ({ at }: { at: number }): ReactNode => (
+  <Link to="/agenda" className="flex items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground tabular-nums hover:text-primary">
+    <ClockIcon aria-hidden className="size-4" />Automático {describeWhen(at)}
+  </Link>
+)
+
 export const TodayPage = (): ReactNode => {
-  const { rule, warmups, sessionAccounts, devices, hasPersonas } = useLoaderData<TodayScreen>()
+  const { rule, warmups, sessionAccounts, devices, hasPersonas, nextRunAt, alert } = useLoaderData<TodayScreen>()
   const { batch, active } = usePhoneQueue()
+  useRefresh()
   const current = warmups.filter(({ persona }) => persona.status === 'active')
   if (!hasPersonas) return <FirstPersona />
   if (current.length === 0) return <NoAccounts allPaused={warmups.length > 0} />
@@ -79,6 +89,8 @@ export const TodayPage = (): ReactNode => {
 
   return (
     <Page title={TITLE} detail={formatWeekday(new Date())} actions={<WarmUp sessionAccounts={sessionAccounts} devices={devices} />}>
+      {/* A falha da última fila já aparece no cartão dela, com o botão Retomar. */}
+      {alert && !active && (batch === null || alert.batchId !== batch.id) && <ScheduleAlert run={alert} />}
       {queueFirst && <PhoneStatus warmups={warmups} />}
       <div className="grid items-start gap-6 @4xl/main:grid-cols-[minmax(0,1fr)_20rem] @5xl/main:gap-8">
         <div className="@container/list flex min-w-0 flex-col gap-6">
@@ -88,7 +100,7 @@ export const TodayPage = (): ReactNode => {
             </Section>
           )}
           {pending.length > 0 && (
-            <Section title="Falta aquecer" count={pending.length}>
+            <Section title="Falta aquecer" count={pending.length} action={nextRunAt !== null && <NextRun at={nextRunAt} />}>
               <Card className="py-0">
                 <ul className="divide-y">
                   {pending.map((warmup) => <PendingRow key={warmup.account.id} warmup={warmup} rule={rule} obstacle={obstacles.get(warmup.account.id) ?? ''} />)}

@@ -11,6 +11,9 @@ import {
   accountsScreen, agendaScreen, devicesScreen, panelScreen, performanceScreen, personaPerformanceScreen, personaScreen, todayScreen,
 } from '@/server/screens'
 
+/** O painel chama de tempos em tempos enquanto está aberto. Veja `vite.config.ts`. */
+export { runSchedules } from '@/server/scheduler'
+
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost'])
 
 const reject = (status: number, error: string): Response => Response.json({ error }, { status })

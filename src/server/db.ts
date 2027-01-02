@@ -124,6 +124,35 @@ const MIGRATIONS = [
   INSERT INTO devices (name, system) VALUES ('iPhone', 'ios');
   ALTER TABLE accounts ADD COLUMN device_id INTEGER REFERENCES devices(id) ON DELETE SET NULL;
   UPDATE accounts SET device_id = (SELECT id FROM devices)`,
+  // Dias e horários ficam em JSON; os instantes, em segundos.
+  `CREATE TABLE schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    days TEXT NOT NULL,
+    times TEXT NOT NULL,
+    agent TEXT NOT NULL,
+    minutes INTEGER NOT NULL,
+    max_minutes INTEGER,
+    prompt TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    checked_at INTEGER NOT NULL
+  );
+  CREATE TABLE schedule_accounts (
+    schedule_id INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    PRIMARY KEY (schedule_id, account_id)
+  ) WITHOUT ROWID;
+  CREATE TABLE schedule_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    schedule_id INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+    due_at INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'running', 'done', 'failed', 'missed', 'skipped')),
+    batch_id TEXT,
+    done INTEGER NOT NULL DEFAULT 0,
+    total INTEGER NOT NULL DEFAULT 0,
+    detail TEXT NOT NULL DEFAULT '',
+    dismissed INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (schedule_id, due_at)
+  )`,
 ]
 
 const migrate = (database: DatabaseSync): void => {

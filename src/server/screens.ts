@@ -1,16 +1,17 @@
-import { addDays, toDay } from '@/lib/dates'
+import { addDays, startOfDay, toDay } from '@/lib/dates'
 import type { ConnectedDevice, Device } from '@/lib/device'
-import type { PhoneAccount } from '@/lib/iphone'
+import { DAILY_LIMIT, type PhoneAccount } from '@/lib/iphone'
 import { postingDays } from '@/lib/metrics'
 import type { Platform } from '@/lib/platform'
+import { type Schedule, type ScheduleRun, nextOccurrence, occurrencesBetween } from '@/lib/schedule'
 import type { Persona, Photo, WarmupRule } from '@/lib/types'
 import { needsWarmupToday, warmupDays } from '@/lib/warmup'
 import { connectedDevices, matchDevices } from '@/server/devices'
 import { phoneAccount } from '@/server/iphone-runner'
 import { type Navigation, getNavigation } from '@/server/navigation'
 import { type PersonaOverview, listOverviews, listStaleAccountIds } from '@/server/overview'
-import { listDevices, listPersonas } from '@/server/store'
-import { type WarmupOverview, listWarmups } from '@/server/warmup-overview'
+import { latestScheduleAlert, listDevices, listLatestRuns, listPersonas, listSchedules } from '@/server/store'
+import { type WarmupOverview, byDeadline, listWarmups } from '@/server/warmup-overview'
 
 // O que cada tela recebe. Tudo aqui vira JSON, então nada de Date ou Map.
 
@@ -31,6 +32,11 @@ const toSessionAccount = (warmup: WarmupOverview): SessionAccount => ({
   ...phoneAccount(warmup), persona: warmup.persona.name, pending: needsWarmupToday(warmup),
 })
 
+const toSeconds = (date: Date): number => date.getTime() / 1000
+
+/** O aviso de um horário que não rodou vale até o fim do dia seguinte. */
+const scheduleAlert = (now: Date): ScheduleRun | null => latestScheduleAlert(toSeconds(addDays(startOfDay(now), -1)))
+
 export interface TodayScreen {
   rule: WarmupRule
   /** Quem esfria antes vem primeiro, aqui e na fila do celular. */
@@ -38,18 +44,19 @@ export interface TodayScreen {
   sessionAccounts: SessionAccount[]
   devices: Device[]
   hasPersonas: boolean
+  /** Próximo aquecimento automático, em segundos. */
+  nextRunAt: number | null
+  alert: ScheduleRun | null
 }
 
-const NO_DEADLINE = '9999-12-31'
-
-const byDeadline = (a: WarmupOverview, b: WarmupOverview): number =>
-  (a.assessment.coolDay ?? NO_DEADLINE).localeCompare(b.assessment.coolDay ?? NO_DEADLINE)
-
-export const todayScreen = (): TodayScreen => {
+export const todayScreen = (now = new Date()): TodayScreen => {
   const { rule, warmups: unsorted } = listWarmups()
   const warmups = unsorted.toSorted(byDeadline)
+  const upcoming = listSchedules().flatMap((schedule) => (schedule.enabled ? nextOccurrence(schedule, now) ?? [] : []))
   return {
     rule, warmups, sessionAccounts: warmups.map(toSessionAccount), devices: listDevices(), hasPersonas: listPersonas().length > 0,
+    nextRunAt: upcoming.length > 0 ? Math.min(...upcoming.map(toSeconds)) : null,
+    alert: scheduleAlert(now),
   }
 }
 
@@ -85,6 +92,8 @@ export interface AgendaDay {
   minutes: number
   hasWarning: boolean
   posts: number
+  /** Aquecimentos marcados e ainda por vir, em segundos. */
+  planned: number[]
 }
 
 export interface AgendaRow extends Pick<WarmupOverview, 'persona' | 'account' | 'portrait'> {
@@ -92,21 +101,61 @@ export interface AgendaRow extends Pick<WarmupOverview, 'persona' | 'account' | 
   days: AgendaDay[]
 }
 
-export interface AgendaScreen {
-  rows: AgendaRow[]
+export interface ScheduleOverview extends Schedule {
+  /** Próximo horário, em segundos. Vazio quando está pausado. */
+  nextAt: number | null
+  /** O horário que está rodando ou esperando para rodar. */
+  current: ScheduleRun | null
 }
 
-export const agendaScreen = (weekStart: Date): AgendaScreen => {
+export interface AgendaScreen {
+  rows: AgendaRow[]
+  schedules: ScheduleOverview[]
+  sessionAccounts: SessionAccount[]
+  devices: Device[]
+  alert: ScheduleRun | null
+}
+
+/** O limite diário acaba à meia-noite. Os outros motivos deixam a conta de fora até alguém resolver ou ela esfriar. */
+const canWarmAt = (reason: string, at: Date, now: Date): boolean => !reason || (reason === DAILY_LIMIT && toDay(at) !== toDay(now))
+
+const plannedFor = (accountId: number, reason: string, schedules: Schedule[], weekStart: Date, now: Date): Date[] => {
+  const from = weekStart > now ? new Date(weekStart.getTime() - 1) : now
+  const until = new Date(addDays(weekStart, 7).getTime() - 1)
+  return schedules
+    .filter(({ enabled, ids }) => enabled && ids.includes(accountId))
+    .flatMap((schedule) => occurrencesBetween(schedule, from, until))
+    .filter((at) => canWarmAt(reason, at, now))
+    .toSorted((a, b) => a.getTime() - b.getTime())
+}
+
+export const agendaScreen = (weekStart: Date, now = new Date()): AgendaScreen => {
   const lastDay = addDays(weekStart, 6)
+  const { warmups } = listWarmups()
+  const schedules = listSchedules()
+  const runs = new Map(listLatestRuns().map((run) => [run.scheduleId, run]))
   return {
-    rows: inFixedOrder(listWarmups().warmups)
+    schedules: schedules.map((schedule) => {
+      const next = schedule.enabled ? nextOccurrence(schedule, now) : null
+      const run = runs.get(schedule.id)
+      return { ...schedule, nextAt: next && toSeconds(next), current: run && ['waiting', 'running'].includes(run.status) ? run : null }
+    }),
+    sessionAccounts: warmups.toSorted(byDeadline).map(toSessionAccount),
+    devices: listDevices(),
+    alert: scheduleAlert(now),
+    rows: inFixedOrder(warmups)
       .filter(({ persona }) => persona.status === 'active')
-      .map(({ persona, account, portrait, sessions, postedAt }) => {
+      .map((warmup) => {
+        const { persona, account, portrait, sessions, postedAt } = warmup
         const posts = postingDays(postedAt.map((at) => ({ postedAt: at })), 7, lastDay)
+        const planned = plannedFor(account.id, phoneAccount(warmup).reason, schedules, weekStart, now)
         return {
           persona, account, portrait,
           days: warmupDays(sessions, 7, lastDay).map(({ date, minutes, hasWarning }, index) => (
-            { day: toDay(date), minutes, hasWarning, posts: posts[index]?.posts ?? 0 }
+            {
+              day: toDay(date), minutes, hasWarning, posts: posts[index]?.posts ?? 0,
+              planned: planned.filter((at) => toDay(at) === toDay(date)).map(toSeconds),
+            }
           )),
         }
       }),

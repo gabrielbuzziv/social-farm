@@ -20,7 +20,7 @@ Na Social Farm, uma **persona** reúne os perfis de um criador. A Lia tem um ún
 
 - Em **Hoje**, você vê quais contas falta aquecer. Registre o tempo de uso ou inicie uma sessão com o GPT ou o Claude no iPhone ou no Android.
 - Em **Contas**, você liga os perfis de cada persona e confere em que ponto do aquecimento cada um está.
-- Em **Agenda**, você vê a semana de cada conta. Agendar postagens por ali chega em breve.
+- Em **Agenda**, você vê a semana de cada conta e marca os dias e horários em que o aquecimento começa sozinho. Agendar postagens por ali chega em breve.
 - Em **Desempenho**, você acompanha os seguidores e os vídeos de perfis públicos do TikTok.
 - Em **Aparelhos**, você cadastra os celulares e escolhe quais contas rodam em cada um.
 
@@ -144,6 +144,15 @@ pnpm configurar
 </details>
 
 Se você selecionar várias contas, a Farm segue a ordem de seleção, uma por vez. A fila continua mesmo se você fechar a aba ou o Terminal. Para interromper, clique em **Parar fila**. Veja [como resolver falhas e retomar a sessão](docs/iphone.md) e [o que muda no Android](docs/android.md).
+
+### Aquecer sozinho no horário marcado
+
+Em **Agenda**, clique em **Agendar aquecimento**. Escolha os dias, até dois horários e as contas. Na hora, a Farm abre a mesma fila de **Aquecer contas**.
+
+- Deixe o **painel aberto**, o **Mac acordado** e o **celular no cabo e desbloqueado**.
+- Se o celular estiver bloqueado, outra fila estiver rodando ou o Mac estiver dormindo, o aquecimento espera por até 2 horas. Depois disso, aparece um aviso em **Hoje** e em **Agenda**, com o botão **Rodar agora**.
+- Contas pausadas, já aquecidas, com aviso recente ou com duas sessões no dia ficam de fora daquele horário.
+- Comentários continuam exigindo sua aprovação. Sem ninguém por perto, as sugestões expiram e nada é publicado.
 
 ## Dúvidas frequentes
 

@@ -1,12 +1,17 @@
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { CalendarClockIcon, CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, SmartphoneIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { type To, useLoaderData, useSearchParams } from 'react-router'
 import { AgendaGrid } from '@/components/agenda-grid'
 import { LinkButton } from '@/components/link-button'
 import { Page } from '@/components/page'
+import { ScheduleAlert } from '@/components/schedule-alert'
+import { ScheduleDialog } from '@/components/schedule-form'
+import { ScheduleList } from '@/components/schedule-list'
 import { SchedulePost } from '@/components/soon'
+import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useRefresh } from '@/hooks/use-refresh'
 import { addDays, startOfWeek, toDay } from '@/lib/dates'
 import { readWeek } from '@/lib/filters'
 import { formatWeek } from '@/lib/format'
@@ -46,8 +51,9 @@ const WeekPicker = ({ start }: WeekPickerProps): ReactNode => {
 }
 
 export const AgendaPage = (): ReactNode => {
-  const { rows } = useLoaderData<AgendaScreen>()
+  const { rows, schedules, sessionAccounts, devices, alert } = useLoaderData<AgendaScreen>()
   const [params] = useSearchParams()
+  useRefresh()
   if (rows.length === 0) {
     return (
       <Page title={TITLE}>
@@ -61,8 +67,13 @@ export const AgendaPage = (): ReactNode => {
       </Page>
     )
   }
+  const schedule = devices.length === 0
+    ? <LinkButton to="/aparelhos"><SmartphoneIcon data-icon="inline-start" />Conectar aparelho</LinkButton>
+    : <ScheduleDialog accounts={sessionAccounts} trigger={<Button><CalendarClockIcon data-icon="inline-start" />Agendar aquecimento</Button>} />
   return (
-    <Page title={TITLE} period={<WeekPicker start={readWeek(params)} />} actions={<SchedulePost />}>
+    <Page title={TITLE} period={<WeekPicker start={readWeek(params)} />} actions={<><SchedulePost />{schedule}</>}>
+      {alert && <ScheduleAlert run={alert} />}
+      {schedules.length > 0 && <ScheduleList schedules={schedules} accounts={sessionAccounts} />}
       <AgendaGrid rows={rows} />
     </Page>
   )
